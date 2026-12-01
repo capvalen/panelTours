@@ -10,13 +10,13 @@
 			<div class="card-body">
 				<div class="row g-2 align-items-end">
 					<!-- Filtro por fecha -->
-					<div class="col-md-3">
+					<div class="col-md-5">
 						<label class="form-label small">Fecha</label>
-						<div class="input-group input-group-sm">
-							<input type="date" class="form-control" v-model="filtros.fecha" @keyup.enter="buscarPorFecha">
-							<button class="btn btn-outline-primary" @click="buscarPorFecha" title="Filtrar por fecha">
-								<i class="bi bi-calendar-check"></i>
-							</button>
+						<div class="d-flex gap-1">
+							<button class="btn btn-sm btn-outline-secondary" @click="setFecha(-1)"><i class="bi bi-arrow-left"></i> Ayer</button>
+							<button class="btn btn-sm btn-outline-secondary" @click="setFecha(0)"><i class="bi bi-calendar-event"></i> Hoy</button>
+							<button class="btn btn-sm btn-outline-secondary" @click="setFecha(1)">Mañana <i class="bi bi-arrow-right"></i></button>
+							<input type="date" class="form-control form-control-sm" v-model="filtros.fecha" style="width: auto; min-width: 140px;">
 						</div>
 					</div>
 					<div class="col-md-2">
@@ -28,7 +28,7 @@
 						</select>
 					</div>
 					<!-- Búsqueda por nombre / DNI / celular / COT- -->
-					<div class="col-md-4">
+					<div class="col-md-3">
 						<label class="form-label small">Buscar por nombre, DNI o celular</label>
 						<div class="input-group input-group-sm">
 							<input
@@ -43,7 +43,9 @@
 							</button>
 						</div>
 					</div>
-					<div class="col-md-3 d-flex justify-content-end">
+				</div>
+				<div class="row mt-2">
+					<div class="col-12">
 						<router-link to="/cotizacion/nueva" class="btn btn-sm btn-outline-primary text-nowrap">
 							<i class="bi bi-star"></i> Nueva cotización
 						</router-link>
@@ -107,7 +109,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue';
+import { ref, reactive, watch, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { useCotizacionStore } from '@/stores/cotizacionStore';
 
@@ -130,6 +132,15 @@ const filtros = reactive({
 	search: '',
 	estado: '',
 });
+
+const setFecha = (offset) => {
+	const d = new Date();
+	d.setDate(d.getDate() + offset);
+	const año = d.getFullYear();
+	const mes = String(d.getMonth() + 1).padStart(2, '0');
+	const dia = String(d.getDate()).padStart(2, '0');
+	filtros.fecha = `${año}-${mes}-${dia}`;
+};
 
 const capitalize = (str) => {
 	if (!str) return '';
@@ -155,21 +166,16 @@ const cargarCotizaciones = async ({ fecha = '', search = '', estado = '' } = {})
 	}
 };
 
+// La búsqueda por nombre/DNI/celular y el filtro de fecha se combinan:
+// si hay término de búsqueda se envía junto con la fecha seleccionada.
 const irADetalle = (id) => {
 	router.push(`/cotizacion/detalle/${id}`);
 };
 
-// Filtro por fecha (independiente de la búsqueda por nombre)
-const buscarPorFecha = () => {
-	cargarCotizaciones({ fecha: filtros.fecha, estado: filtros.estado });
-};
+const aplicarFiltros = ({ usarSearch = true } = {}) => {
+	const search = usarSearch ? filtros.search.trim() : '';
 
-// Búsqueda por nombre / DNI / celular (independiente del filtro de fecha)
-const buscarPorNombre = () => {
-	const search = filtros.search.trim();
-
-	// Solo ir al detalle cuando el término tenga el prefijo COT-
-	if (/^COT-/i.test(search)) {
+	if (usarSearch && /^COT-/i.test(search)) {
 		const id = parseInt(search.replace(/\D/g, ''), 10);
 		if (!isNaN(id)) {
 			irADetalle(id);
@@ -177,7 +183,22 @@ const buscarPorNombre = () => {
 		}
 	}
 
-	cargarCotizaciones({ search, estado: filtros.estado });
+	cargarCotizaciones({ fecha: filtros.fecha, search, estado: filtros.estado });
+};
+
+// Al cambiar la fecha (botones ayer/hoy/mañana o el input) el filtro se aplica solo.
+watch(() => filtros.fecha, () => {
+	aplicarFiltros();
+});
+
+// Filtro por fecha (ignora el término de búsqueda, que es independiente)
+const buscarPorFecha = () => {
+	aplicarFiltros({ usarSearch: false });
+};
+
+// Búsqueda por nombre / DNI / celular / COT- (mantiene la fecha seleccionada)
+const buscarPorNombre = () => {
+	aplicarFiltros();
 };
 
 onMounted(() => {

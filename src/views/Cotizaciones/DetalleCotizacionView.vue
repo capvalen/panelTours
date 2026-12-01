@@ -28,6 +28,16 @@
 						<span :class="'badge bg-' + (cotizacion.estado === 'activo' ? 'success' : 'secondary')">
 							{{ capitalize(cotizacion.estado) }}
 						</span>
+						<template v-if="cotizacion.estado === 'convertido' && cotizacion.venta_id">
+							&middot;
+							<router-link
+								:to="`/venta/detalle/${cotizacion.venta_id}`"
+								class="fw-semibold text-decoration-none"
+								title="Ir a la venta generada"
+							>
+								Venta {{ ventaIdFormateado }} <i class="bi bi-arrow-right"></i>
+							</router-link>
+						</template>
 					</p>
 				</div>
 				<div class="d-flex gap-2">
@@ -42,31 +52,67 @@
 				<div class="col-md-4">
 					<div class="card h-100">
 						<div class="card-body">
-							<h6 class="card-title"><i class="bi bi-person"></i> Datos del cliente</h6>								<table class="table table-sm table-borderless mb-0">
-									<tbody>
-										<tr>
-											<td class="text-muted small" style="width: 100px;">Nombre</td>
-											<td class="fw-semibold">{{ clienteNombre }}</td>
-										</tr>
-										<tr>
-											<td class="text-muted small">DNI / RUC</td>
-											<td>{{ cotizacion.cliente?.dni || cotizacion.cliente?.ruc || '-' }}</td>
-										</tr>
-										<tr>
-											<td class="text-muted small">Celular</td>
-											<td>{{ cotizacion.cliente?.celular || '-' }}</td>
-										</tr>
-										<tr>
-											<td class="text-muted small">Nacionalidad</td>
-											<td>{{ capitalize(cotizacion.nacionalidad || 'peruana') }}</td>
-										</tr>
-									</tbody>
-								</table>
-								<div class="d-flex gap-1 mt-2">
-									<button class="btn btn-sm btn-outline-primary" @click="abrirModalCambiarCliente">
-										<i class="bi bi-arrow-repeat"></i> Cambiar cliente
-									</button>
-								</div>
+							<div class="d-flex justify-content-between align-items-center">
+								<h6 class="card-title mb-0"><i class="bi bi-person"></i> Datos del cliente</h6>
+								<button
+									v-if="cotizacion.cliente?.id && !esClienteGenerico"
+									class="btn btn-sm btn-link p-0"
+									:title="editandoCliente ? 'Cancelar edición' : 'Editar celular y nacionalidad'"
+									@click="editandoCliente ? cancelarEdicionCliente() : iniciarEdicionCliente()"
+								>
+									<i class="bi" :class="editandoCliente ? 'bi-x-lg' : 'bi-pencil'"></i>
+								</button>
+							</div>
+							<table class="table table-sm table-borderless mb-0 mt-2">
+								<tbody>
+									<tr>
+										<td class="text-muted small" style="width: 100px;">Nombre</td>
+										<td class="fw-semibold">{{ clienteNombre }}</td>
+									</tr>
+									<tr>
+										<td class="text-muted small">DNI / RUC</td>
+										<td>{{ cotizacion.cliente?.dni || cotizacion.cliente?.ruc || '-' }}</td>
+									</tr>
+									<tr>
+										<td class="text-muted small">Celular</td>
+										<td>
+											<input
+												v-if="editandoCliente"
+												type="text"
+												class="form-control form-control-sm"
+												inputmode="numeric"
+												pattern="[0-9]{9,15}"
+												maxlength="15"
+												autocomplete="off"
+												v-model="clienteEdit.celular"
+											>
+											<span v-else>{{ cotizacion.cliente?.celular || '-' }}</span>
+										</td>
+									</tr>
+									<tr>
+										<td class="text-muted small">Nacionalidad</td>
+										<td>
+											<select v-if="editandoCliente" class="form-select form-select-sm" v-model="clienteEdit.nacionalidad">
+												<option value="peruano">Peruano</option>
+												<option value="extranjero">Extranjero</option>
+											</select>
+											<span v-else>{{ capitalize(cotizacion.cliente?.nacionalidad || 'peruano') }}</span>
+										</td>
+									</tr>
+								</tbody>
+							</table>
+							<div v-if="editandoCliente" class="d-flex justify-content-end gap-2 mt-2">
+								<button class="btn btn-sm btn-outline-secondary" @click="cancelarEdicionCliente">Cancelar</button>
+								<button class="btn btn-sm btn-primary" :disabled="guardandoCliente" @click="guardarEdicionCliente">
+									<span v-if="guardandoCliente" class="spinner-border spinner-border-sm me-1"></span>
+									<i v-else class="bi bi-check-lg me-1"></i> Guardar
+								</button>
+							</div>
+							<div class="d-flex gap-1 mt-2">
+								<button class="btn btn-sm btn-outline-primary" @click="abrirModalCambiarCliente">
+									<i class="bi bi-arrow-repeat"></i> Cambiar cliente
+								</button>
+							</div>
 						</div>
 					</div>
 				</div>
@@ -356,7 +402,17 @@
 							</button>
 						</template>
 						<template v-else>
-							<div class="d-flex align-items-center">
+							<router-link
+								v-if="cotizacion.venta_id"
+								:to="`/venta/detalle/${cotizacion.venta_id}`"
+								class="d-flex align-items-center text-success text-decoration-none"
+								title="Ir a la venta generada"
+							>
+								<i class="bi bi-check-circle-fill fs-4 me-2"></i>
+								<span class="fw-semibold">Cotización convertida</span>
+								<i class="bi bi-arrow-right ms-2"></i>
+							</router-link>
+							<div v-else class="d-flex align-items-center">
 								<i class="bi bi-check-circle-fill text-success fs-4 me-2"></i>
 								<span class="fw-semibold text-success">Cotización convertida</span>
 							</div>
@@ -413,6 +469,7 @@ import { useRouter } from 'vue-router';
 import { useCotizacionStore } from '@/stores/cotizacionStore';
 import { useAuthStore } from '@/stores/auth';
 import { useClienteStore } from '@/stores/clienteStore';
+import { normalizarCelular, celularParaEditar, esCelularValido } from '@/composables/celular';
 import Swal from 'sweetalert2';
 import { Modal } from 'bootstrap';
 
@@ -493,6 +550,11 @@ const cotizacionIdFormateado = computed(() => {
 	return 'COT-' + String(num).padStart(3, '0');
 });
 
+const ventaIdFormateado = computed(() => {
+	const num = Number(cotizacion.value?.venta_id);
+	return 'GEA-' + String(num).padStart(3, '0');
+});
+
 const totalFinal = computed(() => {
 	if (!cotizacion.value?.items) return Number(cotizacion.value?.precio || 0);
 	return cotizacion.value.items.reduce((sum, item) => sum + Number(item.precio || 0), 0);
@@ -548,11 +610,72 @@ const seleccionarCliente = async (cliente) => {
 	try {
 		await cotizacionStore.actualizar(props.id, { venta: { cliente_id: cliente.id } });
 		cotizacion.value.cliente = cliente;
+		editandoCliente.value = false;
 		modalCambiarClienteInstance?.hide();
 		Swal.fire({ title: 'Cliente actualizado', icon: 'success', timer: 3000, showConfirmButton: false });
 	} catch (err) {
 		console.error('Error al cambiar cliente:', err);
 		Swal.fire('Error', 'No se pudo cambiar el cliente', 'error');
+	}
+};
+
+// ── Edición inline de celular y nacionalidad del cliente ──
+const editandoCliente = ref(false);
+const guardandoCliente = ref(false);
+const clienteEdit = ref({ celular: '', nacionalidad: 'peruano' });
+// Cliente genérico/sin identificar: nunca debe editarse.
+const esClienteGenerico = computed(() => Number(cotizacion.value?.cliente?.id) === 1);
+
+const iniciarEdicionCliente = () => {
+	if (esClienteGenerico.value) {
+		Swal.fire('No permitido', 'El cliente genérico no se puede editar', 'info');
+		return;
+	}
+	clienteEdit.value = {
+		celular: celularParaEditar(cotizacion.value?.cliente?.celular),
+		nacionalidad: cotizacion.value?.cliente?.nacionalidad || 'peruano',
+	};
+	editandoCliente.value = true;
+};
+
+const cancelarEdicionCliente = () => {
+	editandoCliente.value = false;
+};
+
+const guardarEdicionCliente = async () => {
+	const celular = String(clienteEdit.value.celular ?? '').trim();
+	if (!esCelularValido(celular)) {
+		Swal.fire('Validación', 'El celular debe tener entre 9 y 15 dígitos', 'warning');
+		return;
+	}
+	const cliente = cotizacion.value?.cliente;
+	if (!cliente?.id) return;
+	if (esClienteGenerico.value) {
+		Swal.fire('No permitido', 'El cliente genérico no se puede editar', 'info');
+		return;
+	}
+
+	guardandoCliente.value = true;
+	try {
+		const actualizado = await clienteStore.actualizarCliente({
+			...cliente,
+			celular: normalizarCelular(celular),
+			nacionalidad: clienteEdit.value.nacionalidad,
+		});
+
+		// cotizacion.nacionalidad usa enum peruana/extranjera: se mantiene sincronizado con el cliente.
+		const nacionalidadCotizacion = clienteEdit.value.nacionalidad === 'extranjero' ? 'extranjera' : 'peruana';
+		await cotizacionStore.actualizar(props.id, { venta: { nacionalidad: nacionalidadCotizacion } });
+
+		cotizacion.value.cliente = { ...cliente, ...actualizado };
+		cotizacion.value.nacionalidad = nacionalidadCotizacion;
+		editandoCliente.value = false;
+		Swal.fire({ title: 'Cliente actualizado', icon: 'success', timer: 3000, showConfirmButton: false });
+	} catch (err) {
+		console.error('Error al actualizar el cliente:', err);
+		Swal.fire('Error', 'No se pudo actualizar el cliente', 'error');
+	} finally {
+		guardandoCliente.value = false;
 	}
 };
 // ── Edición de Punto de Recojo ──

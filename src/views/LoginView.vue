@@ -89,7 +89,7 @@ const handleLogin = async () => {
     }
   } catch (error) {
     console.error('Error en login:', error)
-    errorMessage.value = 'Error al conectar con el servidor'
+    errorMessage.value = error.response?.data?.message || 'Error al conectar con el servidor'
   } finally {
     loading.value = false
   }

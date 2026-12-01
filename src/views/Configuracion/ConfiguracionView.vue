@@ -172,8 +172,8 @@ const changePassword = async () => {
 		alert('Las contraseñas no coinciden');
 		return;
 	}
-	if (passwordForm.value.newPassword.length < 8) {
-		alert('La contraseña debe tener al menos 8 caracteres');
+	if (passwordForm.value.newPassword.length < 5) {
+		alert('La contraseña debe tener al menos 5 caracteres');
 		return;
 	}
 	try {
@@ -292,8 +292,8 @@ const changeExternalUserPassword = async () => {
 		alert('Las contraseñas no coinciden');
 		return;
 	}
-	if (externalPasswordForm.value.newPassword.length < 8) {
-		alert('La contraseña debe tener al menos 8 caracteres');
+	if (externalPasswordForm.value.newPassword.length < 5) {
+		alert('La contraseña debe tener al menos 5 caracteres');
 		return;
 	}
 
@@ -419,7 +419,7 @@ onMounted(() => {
 				</div>
 				<div class="form-group">
 					<label for="newPassword">Nueva contraseña:</label>
-					<input type="password" id="newPassword" v-model="passwordForm.newPassword" required minlength="8" />
+					<input type="password" id="newPassword" v-model="passwordForm.newPassword" required minlength="5" />
 				</div>
 				<div class="form-group">
 					<label for="confirmPassword">Confirmar nueva contraseña:</label>
@@ -546,7 +546,7 @@ onMounted(() => {
 			<form @submit.prevent="changeExternalUserPassword">
 				<div class="form-group">
 					<label for="extPassword">Nueva clave</label>
-					<input id="extPassword" type="password" v-model="externalPasswordForm.newPassword" minlength="8" required />
+					<input id="extPassword" type="password" v-model="externalPasswordForm.newPassword" minlength="5" required />
 				</div>
 				<div class="form-group">
 					<label for="extPasswordConfirm">Confirmar clave</label>

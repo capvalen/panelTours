@@ -2,6 +2,7 @@
 import { reactive } from 'vue'
 import { useClienteStore } from '@/stores/clienteStore'
 import Swal from 'sweetalert2'
+import { normalizarCelular } from '@/composables/celular'
 
 const clienteStore = useClienteStore()
 
@@ -58,6 +59,8 @@ async function  guardarCliente() {
 		Swal.fire('Faltan datos', 'El campo Nacionalidad es obligatorio', 'error');
 		return;
 	}
+	nuevo.celular = normalizarCelular(nuevo.celular)
+
 	const resp = await clienteStore.guardarCliente(nuevo)
 	if(await resp)
 		window.location.href = `/cliente/perfil/${resp}`
@@ -151,7 +154,7 @@ async function buscarReniec() {
 						</div>
 						<div class="col-md-6">
 							<label for="celular" class="form-label">Celular</label>
-							<input type="tel" class="form-control" id="celular" v-model="nuevo.celular" required>
+							<input type="tel" class="form-control" id="celular" v-model="nuevo.celular" required maxlength="15">
 						</div>
 					</div>
 					<div class="row mb-3">

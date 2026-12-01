@@ -3,6 +3,7 @@ import { reactive, onMounted, ref } from 'vue'
 import { useVehiculosStore } from '@/stores/vehiculoStore'
 import { useFormat } from '@/composables/formatos'
 import Swal from 'sweetalert2'
+import { normalizarCelular } from '@/composables/celular'
 
 const vehiculoStore = useVehiculosStore()
 const { listaDepartamentos } = useFormat()
@@ -41,6 +42,7 @@ function guardar() {
 	}
 
 	const datos = { ...nuevo }
+	datos.celular = normalizarCelular(datos.celular)
 	if (datos.placa === '') datos.placa = null
 	if (datos.departamento_id === '') datos.departamento_id = null
 
@@ -169,7 +171,7 @@ function guardar() {
 						</div>
 						<div class="col-md-4">
 							<label for="celularConductor" class="form-label">Celular</label>
-							<input type="tel" class="form-control" id="celularConductor" v-model="nuevo.celular">
+							<input type="tel" class="form-control" id="celularConductor" v-model="nuevo.celular" maxlength="15">
 						</div>
 					</div>
 				</div>

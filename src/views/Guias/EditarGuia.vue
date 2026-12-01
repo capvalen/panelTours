@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import { useGuiasStore } from '@/stores/guiaStore'
 import Swal from 'sweetalert2'
 import { useFormat } from '@/composables/formatos'
+import { normalizarCelular } from '@/composables/celular'
 
 const route = useRoute()
 const guiaStore = useGuiasStore()
@@ -33,6 +34,8 @@ function guardar() {
 		Swal.fire('Error', 'Por favor complete los campos obligatorios (DNI y nombre)', 'error')
 		return
 	}
+
+	nuevo.celular = normalizarCelular(nuevo.celular)
 
 	guiaStore.actualizar(nuevo.id, nuevo)
 		.then(resp => {
@@ -77,7 +80,7 @@ function guardar() {
 						</div>
 						<div class="col-md-4">
 							<label for="celular" class="form-label">Celular</label>
-							<input type="tel" class="form-control" id="celular" v-model="nuevo.celular">
+							<input type="tel" class="form-control" id="celular" v-model="nuevo.celular" maxlength="15">
 						</div>
 					</div>
 					<div class="row mb-3">

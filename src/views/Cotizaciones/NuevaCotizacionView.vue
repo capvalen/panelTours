@@ -96,8 +96,18 @@
 		<!-- Datos del cliente seleccionado -->
 		<div class="card mt-3">
 			<div class="card-body">
-				<h6 class="card-title"><i class="bi bi-caret-right"></i> Datos del cliente</h6>
-				<div class="row row-cols-2 row-cols-md-5 g-3">
+				<div class="d-flex justify-content-between align-items-center">
+					<h6 class="card-title mb-0"><i class="bi bi-caret-right"></i> Datos del cliente</h6>
+					<button
+						v-if="clienteReal"
+						class="btn btn-sm btn-link p-0"
+						:title="editandoCliente ? 'Cancelar edición' : 'Editar celular y nacionalidad'"
+						@click="editandoCliente ? cancelarEdicionCliente() : iniciarEdicionCliente()"
+					>
+						<i class="bi" :class="editandoCliente ? 'bi-x-lg' : 'bi-pencil'"></i>
+					</button>
+				</div>
+				<div class="row row-cols-2 row-cols-md-5 g-3 mt-1">
 					<div class="col">
 						<label class="form-label text-muted small mb-0">Nombre / Razón Social</label>
 						<p class="fw-semibold mb-0 fs-6">{{ clienteSeleccionado.razon_social || [clienteSeleccionado.apellidos, clienteSeleccionado.nombres].filter(Boolean).join(' ') || 'cliente sin especificar' }}</p>
@@ -108,16 +118,37 @@
 					</div>
 					<div class="col">
 						<label class="form-label text-muted small mb-0">Nacionalidad</label>
-						<p class="fw-semibold mb-0 fs-6">{{ clienteSeleccionado.nacionalidad || 'peruano' }}</p>
+						<select v-if="editandoCliente" class="form-select form-select-sm" v-model="clienteEdit.nacionalidad">
+							<option value="peruano">Peruano</option>
+							<option value="extranjero">Extranjero</option>
+						</select>
+						<p v-else class="fw-semibold mb-0 fs-6">{{ capitalize(clienteSeleccionado.nacionalidad || 'peruano') }}</p>
 					</div>
 					<div class="col">
 						<label class="form-label text-muted small mb-0">Celular</label>
-						<p class="fw-semibold mb-0 fs-6">{{ clienteSeleccionado.celular || '-' }}</p>
+						<input
+							v-if="editandoCliente"
+							type="text"
+							class="form-control form-control-sm"
+							inputmode="numeric"
+							pattern="[0-9]{9,15}"
+							maxlength="15"
+							autocomplete="off"
+							v-model="clienteEdit.celular"
+						>
+						<p v-else class="fw-semibold mb-0 fs-6">{{ clienteSeleccionado.celular || '-' }}</p>
 					</div>
 					<div class="col">
 						<label class="form-label text-muted small mb-0">Correo</label>
 						<p class="fw-semibold mb-0 fs-6">{{ clienteSeleccionado.correo || '-' }}</p>
 					</div>
+				</div>
+				<div v-if="editandoCliente" class="d-flex justify-content-end gap-2 mt-3">
+					<button class="btn btn-sm btn-outline-secondary" @click="cancelarEdicionCliente">Cancelar</button>
+					<button class="btn btn-sm btn-primary" :disabled="guardandoCliente" @click="guardarEdicionCliente">
+						<span v-if="guardandoCliente" class="spinner-border spinner-border-sm me-1"></span>
+						<i v-else class="bi bi-check-lg me-1"></i> Guardar
+					</button>
 				</div>
 			</div>
 		</div>
@@ -410,6 +441,7 @@ import { ref, reactive, watch, onMounted, computed, nextTick } from 'vue';
 import api from '@/services/axios';
 import { useRoute, useRouter } from 'vue-router';
 import { useClienteStore } from '@/stores/clienteStore';
+import { normalizarCelular, celularParaEditar, esCelularValido } from '@/composables/celular';
 import { useAuthStore } from '@/stores/auth';
 import { useDepartamentosStore } from '@/stores/departamentoStore';
 import { useCotizacionStore } from '@/stores/cotizacionStore';
@@ -546,6 +578,7 @@ const seleccionarPersonaReniec = async () => {
 		}
 
 		clienteSeleccionado.value = { ...cliente };
+		editandoCliente.value = false;
 		resultados.value = [];
 		sinResultados.value = false;
 		terminoBusqueda.value = '';
@@ -562,10 +595,67 @@ const seleccionarPersonaReniec = async () => {
 
 const seleccionarCliente = (cliente) => {
 	clienteSeleccionado.value = { ...cliente };
+	editandoCliente.value = false;
 	resultados.value = [];
 	sinResultados.value = false;
 	personaReniec.value = null;
 	terminoBusqueda.value = '';
+};
+
+// ── Edición inline de celular y nacionalidad del cliente ──
+const editandoCliente = ref(false);
+const guardandoCliente = ref(false);
+const clienteEdit = reactive({ celular: '', nacionalidad: 'peruano' });
+// Evita el lápiz mientras siga el cliente de relleno (sin selección real)
+// y con el cliente genérico (id 1), que nunca debe editarse.
+const clienteReal = computed(() =>
+	Boolean(clienteSeleccionado.value.id)
+	&& Number(clienteSeleccionado.value.id) !== 1
+	&& clienteSeleccionado.value.nombres !== 'cliente sin especificar'
+);
+
+const iniciarEdicionCliente = () => {
+	if (Number(clienteSeleccionado.value.id) === 1) {
+		Swal.fire('No permitido', 'El cliente genérico no se puede editar', 'info');
+		return;
+	}
+	clienteEdit.celular = celularParaEditar(clienteSeleccionado.value.celular);
+	clienteEdit.nacionalidad = clienteSeleccionado.value.nacionalidad || 'peruano';
+	editandoCliente.value = true;
+};
+
+const cancelarEdicionCliente = () => {
+	editandoCliente.value = false;
+};
+
+const guardarEdicionCliente = async () => {
+	const celular = String(clienteEdit.celular ?? '').trim();
+	if (!esCelularValido(celular)) {
+		Swal.fire('Validación', 'El celular debe tener entre 9 y 15 dígitos', 'warning');
+		return;
+	}
+	if (!clienteSeleccionado.value?.id) return;
+	if (Number(clienteSeleccionado.value.id) === 1) {
+		Swal.fire('No permitido', 'El cliente genérico no se puede editar', 'info');
+		return;
+	}
+	guardandoCliente.value = true;
+	try {
+		const payload = {
+			...clienteSeleccionado.value,
+			celular: normalizarCelular(celular),
+			nacionalidad: clienteEdit.nacionalidad,
+		};
+		const actualizado = await clienteStore.actualizarCliente(payload);
+		clienteSeleccionado.value = { ...clienteSeleccionado.value, ...actualizado };
+		editandoCliente.value = false;
+		notificar('Cliente actualizado', 'success');
+	} catch (error) {
+		console.error('Error al actualizar el cliente:', error);
+		Swal.fire('Error', 'No se pudo actualizar el cliente', 'error');
+	} finally {
+		guardandoCliente.value = false;
+	}
 };
 
 // ── Filtros de viaje ──

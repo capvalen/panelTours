@@ -3,6 +3,7 @@ import { reactive, onMounted, ref } from 'vue'
 import { useGuiasStore } from '@/stores/guiaStore'
 import Swal from 'sweetalert2'
 import { useFormat } from '@/composables/formatos'
+import { normalizarCelular } from '@/composables/celular'
 
 const guiaStore = useGuiasStore()
 const { listaDepartamentos } = useFormat()
@@ -26,6 +27,8 @@ function guardar() {
 		Swal.fire('Error', 'Por favor complete el campo de nombre', 'error')
 		return
 	}
+	nuevo.celular = normalizarCelular(nuevo.celular)
+
 	guiaStore.guardar(nuevo)
 		.then(resp => {
 			if (parseInt(resp.id) > 0)
@@ -73,7 +76,7 @@ onMounted(async () => {
 						</div>
 						<div class="col-md-4">
 							<label for="celular" class="form-label">Celular</label>
-							<input type="tel" class="form-control" id="celular" v-model="nuevo.celular">
+							<input type="tel" class="form-control" id="celular" v-model="nuevo.celular" maxlength="15">
 						</div>
 					</div>
 					<div class="row mb-3">

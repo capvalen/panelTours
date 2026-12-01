@@ -171,6 +171,7 @@
 									<th class="text-center" style="width: 40px;">N°</th>
 									<th>Nombre</th>
 									<th>DNI</th>
+									<th>Celular</th>
 									<th>Edad</th>
 									<th>Enfermedades</th>
 									<th>Alergias</th>
@@ -181,7 +182,7 @@
 							<tbody>
 								<template v-for="venta in logistica.ventas" :key="venta.id">
 									<tr class="table-secondary">
-										<td colspan="8">
+										<td colspan="9">
 											<router-link
 												:to="{ name: 'detalleVenta', params: { id: venta.id } }"
 												class="fw-bold text-primary text-decoration-none me-2"
@@ -195,31 +196,39 @@
 										<td class="text-center text-muted">{{ indexGlobal(venta, pIdx) }}</td>
 										<td>
 											{{ capitalize(persona.nombre) }}
-											<span v-if="persona.es_titular" class="badge bg-primary ms-1">Titular</span>										<button
-											v-if="persona?.celular && (logistica.estado === 'pendiente' || logistica.estado === 'en curso')"
-											class="btn btn-sm btn-link text-success p-0 ms-1"
-											title="Enviar confirmación"
-											@click.stop="enviarWhatsAppPasajero(persona, venta)"
-										>
-											<i class="bi bi-whatsapp"></i>
-										</button>
-										<button
-											v-if="persona?.celular && (logistica.estado === 'finalizado' || logistica.estado === 'anulado')"
-											class="btn btn-sm btn-link text-info p-0 ms-1"
-											title="Cuestionario de servicio"
-											@click.stop="enviarCuestionarioServicio(persona, venta)"
-										>
-											<i class="bi bi-whatsapp"></i>
-										</button>
-										<router-link
-											:to="{ name: 'detalleVenta', params: { id: venta.id } }"
-											class="btn btn-sm btn-link text-primary p-0 ms-1"
-											title="Ver venta"
-										>
-											<i class="bi bi-box-arrow-up-right"></i>
-										</router-link>
+											<span v-if="persona.es_titular" class="badge bg-primary ms-1">Titular</span>
+											<router-link
+												:to="{ name: 'detalleVenta', params: { id: venta.id } }"
+												class="btn btn-sm btn-link text-primary p-0 ms-1"
+												title="Ver venta"
+											>
+												<i class="bi bi-box-arrow-up-right"></i>
+											</router-link>
 										</td>
 										<td>{{ persona.dni || '-' }}</td>
+										<td class="nowrap-cell">
+											<a
+												v-if="persona?.celular && (logistica.estado === 'pendiente' || logistica.estado === 'en curso')"
+												:href="urlWhatsAppPasajero(persona)"
+												target="_blank"
+												rel="noopener noreferrer"
+												class="text-success text-decoration-none"
+												title="Enviar confirmación"
+											>
+												<i class="bi bi-whatsapp"></i> {{ persona.celular }}
+											</a>
+											<a
+												v-else-if="persona?.celular && (logistica.estado === 'finalizado' || logistica.estado === 'anulado')"
+												:href="urlCuestionarioServicio(persona)"
+												target="_blank"
+												rel="noopener noreferrer"
+												class="text-info text-decoration-none"
+												title="Cuestionario de servicio"
+											>
+												<i class="bi bi-whatsapp"></i> {{ persona.celular }}
+											</a>
+											<span v-else>{{ persona.celular || '-' }}</span>
+										</td>
 										<td>{{ calcularEdad(persona.fecha_nacimiento) !== null ? calcularEdad(persona.fecha_nacimiento) + ' años' : '-' }}</td>
 										<td class="text-danger">
 											<span v-if="persona.enfermedades === 'si'">{{ capitalize('Sí') }}</span>
@@ -672,9 +681,9 @@ const formatNum = (val) => {
 	return Number(val || 0).toFixed(2);
 };
 
-const enviarCuestionarioServicio = (persona, venta) => {
+const urlCuestionarioServicio = (persona) => {
 	const telefono = persona?.celular;
-	if (!telefono) return;
+	if (!telefono) return null;
 
 	const nombre = persona.nombre;
 	const lugar = logistica.value?.lugar || 'Huancayo';
@@ -697,13 +706,12 @@ Te enviamos un abrazo muy cálido desde ${lugar} y esperamos que los buenos viaj
 Atentamente,
 El equipo de Grupo Euro Andino`;
 
-	const wame = `https://api.whatsapp.com/send?phone=51${String(telefono).replace(/\D/g, '').replace(/^51/, '')}&text=${encodeURIComponent(mensaje)}`;
-	window.open(wame, '_blank');
+	return `https://api.whatsapp.com/send?phone=51${String(telefono).replace(/\D/g, '').replace(/^51/, '')}&text=${encodeURIComponent(mensaje)}`;
 };
 
-const enviarWhatsAppPasajero = (persona, venta) => {
+const urlWhatsAppPasajero = (persona) => {
 	const telefono = persona?.celular;
-	if (!telefono) return;
+	if (!telefono) return null;
 
 	const nombre = persona.nombre;
 	const titulo = logistica.value?.titulo || 'Tour';
@@ -725,8 +733,7 @@ Favor de presentarse de 10 a 15 minutos antes.
 
 Cualquier consulta estamos para ayudarles. ¡Nos vemos mañana! 😊✨`;
 
-	const wame = `https://api.whatsapp.com/send?phone=51${String(telefono).replace(/\D/g, '').replace(/^51/, '')}&text=${encodeURIComponent(mensaje)}`;
-	window.open(wame, '_blank');
+	return `https://api.whatsapp.com/send?phone=51${String(telefono).replace(/\D/g, '').replace(/^51/, '')}&text=${encodeURIComponent(mensaje)}`;
 };
 
 const indexGlobal = (currentVenta, pIdx) => {
@@ -755,3 +762,9 @@ onMounted(async () => {
 	}
 });
 </script>
+
+<style scoped>
+.nowrap-cell {
+	white-space: nowrap;
+}
+</style>

@@ -174,7 +174,7 @@ import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
 import Swal from 'sweetalert2';
 import api from '@/services/axios';
-import logoUrl from '@/assets/logo.webp';
+import logoUrl from '/logo.webp';
 import { useCotizacionStore } from '@/stores/cotizacionStore';
 import { useConfiguracionStore } from '@/stores/configuracionStore';
 import { useAuthStore } from '@/stores/auth';

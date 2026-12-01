@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import { useProveedoresStore } from '@/stores/proveedorStore'
 import { useDepartamentosStore } from '@/stores/departamentoStore';
 import Swal from 'sweetalert2'
+import { normalizarCelular } from '@/composables/celular'
 
 const route = useRoute() //instancia hacia la ruta
 const proveedorStore = useProveedoresStore()
@@ -33,6 +34,8 @@ function  guardar(){
 		return
 	}
 	
+	nuevo.celular = normalizarCelular(nuevo.celular)
+
 	proveedorStore.actualizar(nuevo.id, nuevo)
 		.then( resp => {
 			if(parseInt(resp.id) > 0)
@@ -115,7 +118,7 @@ function  guardar(){
 						</div>
 						<div class="col-md-6">
 							<label for="celularEmpresa" class="form-label">Celular</label>
-							<input type="tel" class="form-control" id="celularEmpresa" v-model="nuevo.celular">
+							<input type="tel" class="form-control" id="celularEmpresa" v-model="nuevo.celular" maxlength="15">
 						</div>
 					</div>
 

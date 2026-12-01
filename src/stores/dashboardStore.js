@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia';
 import api from '@/services/axios';
+import { useAuthStore } from '@/stores/auth';
 
 export const useDashboardStore = defineStore('dashboard', {
 	state: () => ({
@@ -15,8 +16,16 @@ export const useDashboardStore = defineStore('dashboard', {
 		cargando: false,
 	}),
 
+	getters: {
+		// Los indicadores del dashboard solo están disponibles para administradores.
+		// El perfil se toma de Pinia (auth.user.perfil).
+		esAdministrador: () => useAuthStore().esAdministrador,
+	},
+
 	actions: {
 		async cargarEstadisticas() {
+			if (!this.esAdministrador) return;
+
 			this.cargando = true;
 			try {
 				// Las estadísticas se calculan en el backend con la fecha de

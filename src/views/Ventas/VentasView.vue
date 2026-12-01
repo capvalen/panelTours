@@ -21,6 +21,15 @@ const obtenerFechaLocal = () => {
 	return `${año}-${mes}-${dia}`;
 };
 
+const setFecha = (offset) => {
+	const d = new Date();
+	d.setDate(d.getDate() + offset);
+	const año = d.getFullYear();
+	const mes = String(d.getMonth() + 1).padStart(2, '0');
+	const dia = String(d.getDate()).padStart(2, '0');
+	filtros.fecha = `${año}-${mes}-${dia}`;
+};
+
 const filtros = reactive({
 	fecha: obtenerFechaLocal(),
 	search: '',
@@ -129,9 +138,14 @@ const eliminarVenta = async (id, concepto) => {
 			<div class="card mb-3">
 				<div class="card-body">
 					<div class="row g-2">
-						<div class="col-md-2">
+						<div class="col-md-5">
 							<label class="form-label small">Fecha</label>
-							<input type="date" class="form-control form-control-sm" v-model="filtros.fecha">
+							<div class="d-flex gap-1">
+								<button class="btn btn-sm btn-outline-secondary" @click="setFecha(-1)"><i class="bi bi-arrow-left"></i> Ayer</button>
+								<button class="btn btn-sm btn-outline-secondary" @click="setFecha(0)"><i class="bi bi-calendar-event"></i> Hoy</button>
+								<button class="btn btn-sm btn-outline-secondary" @click="setFecha(1)">Mañana <i class="bi bi-arrow-right"></i></button>
+								<input type="date" class="form-control form-control-sm" v-model="filtros.fecha" style="width: auto; min-width: 140px;">
+							</div>
 						</div>
 						<div class="col-md-2">
 							<label class="form-label small">Estado pago</label>
@@ -143,7 +157,7 @@ const eliminarVenta = async (id, concepto) => {
 								<option value="anulado">Anulado</option>
 							</select>
 						</div>
-						<div class="col-md-4">
+						<div class="col-md-3">
 							<label class="form-label small">Buscar</label>
 							<input
 								type="text"
@@ -158,7 +172,7 @@ const eliminarVenta = async (id, concepto) => {
 								<i class="bi bi-search"></i> Buscar
 							</button>
 						</div>
-						<div class="col-md-2 d-flex align-items-end justify-content-end d-none">
+						<div class="col-md-1 d-flex align-items-end justify-content-end d-none">
 							<router-link to="/venta/nueva" class="btn btn-sm btn-outline-primary w-100">
 								<i class="bi bi-star"></i> Nueva venta
 							</router-link>

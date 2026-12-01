@@ -4,7 +4,7 @@
 		<nav class="navbar navbar-expand-md d-md-none bg-white border-bottom">
 			<div class="container-fluid">
 				<a class="navbar-brand" href="/dashboard">
-					<img src="@/assets/logo.webp" alt="Logo" style="height: 40px;">
+					<img src="/logo.webp" alt="Logo" style="height: 40px;">
 				</a>
 				<button class="navbar-toggler" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebarMenu">
 					<span class="navbar-toggler-icon"></span>
@@ -18,7 +18,7 @@
 				<div id="rowMenu" :class="{ collapsed: collapsed }">
 				<div class="position-relative">
 					<div id="logo" class="my-4 mx-auto" :class="collapsed ? 'w-75' : 'w-75'" style="cursor:pointer;" @click="collapsed = !collapsed">
-						<img src="@/assets/logo.webp" class="w-75 mx-auto d-block">
+						<img src="/logo.webp" class="w-75 mx-auto d-block">
 					</div>
 					<i class="toggle-collapse bi" :class="collapsed ? 'bi-arrow-right' : 'bi-arrow-left'" @click="collapsed = !collapsed" :title="collapsed ? 'Expandir menú' : 'Colapsar menú'"></i>
 				</div>
@@ -88,7 +88,7 @@
 			<!-- Sidebar offcanvas para móvil -->
 			<div class="offcanvas offcanvas-start d-md-none" tabindex="-1" id="sidebarMenu" style="background: linear-gradient(180deg, #3b82f6 0%, #bfdbfe 50%, #bae6fd 100%); color: #1e293b; width: 100%; max-width: 100%;">
 				<div class="offcanvas-header">
-					<img src="@/assets/logo.webp" alt="Logo" style="height: 40px;" data-bs-dismiss="offcanvas">
+					<img src="/logo.webp" alt="Logo" style="height: 40px;" data-bs-dismiss="offcanvas">
 					<button type="button" class="btn-close" data-bs-dismiss="offcanvas"></button>
 				</div>
 				<div class="offcanvas-body p-0" style="overflow-y: auto; height: calc(100vh - 60px);">

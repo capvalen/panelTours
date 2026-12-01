@@ -51,8 +51,18 @@
 				<div class="col-md-4">
 					<div class="card h-100">
 						<div class="card-body">
-							<h6 class="card-title"><i class="bi bi-person"></i> Datos del cliente</h6>
-							<table class="table table-sm table-borderless mb-0">
+							<div class="d-flex justify-content-between align-items-center">
+								<h6 class="card-title mb-0"><i class="bi bi-person"></i> Datos del cliente</h6>
+								<button
+									v-if="venta.cliente?.id && !esClienteGenerico"
+									class="btn btn-sm btn-link p-0"
+									:title="editandoCliente ? 'Cancelar edición' : 'Editar celular y nacionalidad'"
+									@click="editandoCliente ? cancelarEdicionCliente() : iniciarEdicionCliente()"
+								>
+									<i class="bi" :class="editandoCliente ? 'bi-x-lg' : 'bi-pencil'"></i>
+								</button>
+							</div>
+							<table class="table table-sm table-borderless mb-0 mt-2">
 								<tbody>
 									<tr>
 										<td class="text-muted small" style="width: 100px;">Nombre</td>
@@ -64,20 +74,45 @@
 									</tr>
 									<tr>
 										<td class="text-muted small">Celular</td>
-										<td>{{ venta.cliente?.celular || '-' }}</td>
+										<td>
+											<input
+												v-if="editandoCliente"
+												type="text"
+												class="form-control form-control-sm"
+												inputmode="numeric"
+												pattern="[0-9]{9,15}"
+												maxlength="15"
+												autocomplete="off"
+												v-model="clienteEdit.celular"
+											>
+											<span v-else>{{ venta.cliente?.celular || '-' }}</span>
+										</td>
 									</tr>
 									<tr>
 										<td class="text-muted small">Nacionalidad</td>
-										<td>{{ capitalize(venta.nacionalidad || 'peruana') }}</td>
+										<td>
+											<select v-if="editandoCliente" class="form-select form-select-sm" v-model="clienteEdit.nacionalidad">
+												<option value="peruano">Peruano</option>
+												<option value="extranjero">Extranjero</option>
+											</select>
+											<span v-else>{{ capitalize(venta.cliente?.nacionalidad || 'peruano') }}</span>
+										</td>
 									</tr>
 								</tbody>
 							</table>
+							<div v-if="editandoCliente" class="d-flex justify-content-end gap-2 mt-2">
+								<button class="btn btn-sm btn-outline-secondary" @click="cancelarEdicionCliente">Cancelar</button>
+								<button class="btn btn-sm btn-primary" :disabled="guardandoCliente" @click="guardarEdicionCliente">
+									<span v-if="guardandoCliente" class="spinner-border spinner-border-sm me-1"></span>
+									<i v-else class="bi bi-check-lg me-1"></i> Guardar
+								</button>
+							</div>
 							<div class="d-flex gap-1 mt-2">
 								<button class="btn btn-sm btn-outline-primary" @click="abrirModalCambiarCliente">
 									<i class="bi bi-arrow-repeat"></i> Cambiar cliente
 								</button>
 								<button v-if="venta.cliente?.celular" class="btn btn-sm btn-success" @click="enviarConfirmacion">
-									<i class="bi bi-whatsapp"></i> Enviar confirmación
+									<i class="bi bi-whatsapp"></i> Reserva confirmada
 								</button>
 							</div>
 						</div>
@@ -306,8 +341,8 @@
 								<td>{{ item.motivo_descuento || '-' }}</td>
 								<td class="text-end fw-semibold">S/ {{ formatPrecio(item.precio) }}</td>
 								<td class="text-center">
-									<button class="btn btn-sm btn-success" @click="abrirModalConfirmacionServicio(item)">
-										<i class="bi bi-whatsapp"></i> Confirmación
+									<button class="btn btn-sm btn-success" @click="abrirModalConfirmacionServicio(item)" title="Confirmación de servicio">
+										<i class="bi bi-whatsapp"></i> Conf. Servicio
 									</button>
 								</td>
 							</tr>
@@ -420,6 +455,7 @@
 											<th class="text-center" style="width: 40px;">N°</th>
 											<th>Nombre</th>
 											<th>DNI</th>
+											<th>Celular</th>
 											<th>Parentesco</th>
 											<th>Fecha nac.</th>
 											<th>Enfermedades</th>
@@ -437,6 +473,7 @@
 												<span v-if="persona.es_titular" class="badge bg-primary ms-1">Titular</span>
 											</td>
 											<td>{{ persona.dni || '-' }}</td>
+											<td>{{ persona.celular || '-' }}</td>
 											<td>{{ capitalize(persona.parentesco || '-') }}</td>
 											<td>{{ formatFechaNacimiento(persona.fecha_nacimiento) }}</td>
 											<td>
@@ -602,6 +639,19 @@
 						<div class="col-12">
 							<label class="form-label">Nombre <span class="text-danger">*</span></label>
 							<input type="text" class="form-control" v-model="personaForm.nombre" placeholder="Nombre completo">
+						</div>
+						<div class="col-12">
+							<label class="form-label">Celular</label>
+							<input
+								type="text"
+								class="form-control"
+								v-model="personaForm.celular"
+								inputmode="numeric"
+								pattern="[0-9]{9,15}"
+								maxlength="15"
+								autocomplete="off"
+								placeholder="987654321"
+							>
 						</div>
 						<div class="col-12">
 							<label class="form-label">Fecha de nacimiento</label>
@@ -815,6 +865,7 @@ import { usePagosStore } from '@/stores/pagoStore';
 import { useLogisticaStore } from '@/stores/logisticaStore';
 import { useCajaStore } from '@/stores/cajaStore';
 import { useClienteStore } from '@/stores/clienteStore';
+import { normalizarCelular, celularParaEditar, esCelularValido } from '@/composables/celular';
 import { useProveedoresStore } from '@/stores/proveedorStore';
 import { useConfiguracionStore } from '@/stores/configuracionStore';
 import { useFormat } from '@/composables/formatos';
@@ -845,6 +896,7 @@ const guardando = ref(false);
 const personaForm = ref({
 	dni: '',
 	nombre: '',
+	celular: '',
 	fecha_nacimiento: '',
 	parentesco: 'acompañante',
 	es_titular: false,
@@ -1250,6 +1302,7 @@ const resetForm = () => {
 	personaForm.value = {
 		dni: '',
 		nombre: '',
+		celular: '',
 		fecha_nacimiento: '',
 		parentesco: 'acompañante',
 		es_titular: false,
@@ -1280,6 +1333,7 @@ const abrirModalEditarPersona = (persona) => {
 	personaForm.value = {
 		dni: persona.dni || '',
 		nombre: persona.nombre || '',
+		celular: persona.celular || '',
 		fecha_nacimiento: persona.fecha_nacimiento || '',
 		parentesco: persona.parentesco || 'acompañante',
 		es_titular: Boolean(persona.es_titular),
@@ -1304,9 +1358,18 @@ const guardarPersona = async () => {
 		Swal.fire('Validación', 'El nombre es obligatorio', 'warning');
 		return;
 	}
+	const celularPersona = String(personaForm.value.celular ?? '').trim();
+	if (!esCelularValido(celularPersona)) {
+		Swal.fire('Validación', 'El celular debe tener entre 9 y 15 dígitos', 'warning');
+		return;
+	}
 	guardando.value = true;
 	try {
-		const payload = { ...personaForm.value, venta_id: Number(route.params.id) };
+		const payload = {
+			...personaForm.value,
+			celular: normalizarCelular(celularPersona),
+			venta_id: Number(route.params.id),
+		};
 		if (personaEditando.value) {
 			await api.put(`/personas/${personaEditando.value.id}`, payload);
 		} else {
@@ -1359,6 +1422,67 @@ const abrirModalCambiarCliente = () => {
 		modalCambiarClienteInstance = new Modal(document.getElementById('modalCambiarCliente'));
 	}
 	modalCambiarClienteInstance.show();
+};
+
+// ── Edición inline de celular y nacionalidad del cliente ──
+const editandoCliente = ref(false);
+const guardandoCliente = ref(false);
+const clienteEdit = ref({ celular: '', nacionalidad: 'peruano' });
+// Cliente genérico/sin identificar: nunca debe editarse.
+const esClienteGenerico = computed(() => Number(venta.value?.cliente?.id) === 1);
+
+const iniciarEdicionCliente = () => {
+	// El cliente genérico (id 1) no se puede editar.
+	if (esClienteGenerico.value) {
+		Swal.fire('No permitido', 'El cliente genérico no se puede editar', 'info');
+		return;
+	}
+	clienteEdit.value = {
+		celular: celularParaEditar(venta.value?.cliente?.celular),
+		nacionalidad: venta.value?.cliente?.nacionalidad || 'peruano',
+	};
+	editandoCliente.value = true;
+};
+
+const cancelarEdicionCliente = () => {
+	editandoCliente.value = false;
+};
+
+const guardarEdicionCliente = async () => {
+	const celular = String(clienteEdit.value.celular ?? '').trim();
+	if (!esCelularValido(celular)) {
+		Swal.fire('Validación', 'El celular debe tener entre 9 y 15 dígitos', 'warning');
+		return;
+	}
+	const cliente = venta.value?.cliente;
+	if (!cliente?.id) return;
+	if (esClienteGenerico.value) {
+		Swal.fire('No permitido', 'El cliente genérico no se puede editar', 'info');
+		return;
+	}
+
+	guardandoCliente.value = true;
+	try {
+		const actualizado = await clienteStore.actualizarCliente({
+			...cliente,
+			celular: normalizarCelular(celular),
+			nacionalidad: clienteEdit.value.nacionalidad,
+		});
+
+		// ventas.nacionalidad usa enum peruana/extranjera: se mantiene sincronizado con el cliente.
+		const nacionalidadVenta = clienteEdit.value.nacionalidad === 'extranjero' ? 'extranjera' : 'peruana';
+		await ventaStore.actualizar(route.params.id, { venta: { nacionalidad: nacionalidadVenta } });
+
+		venta.value.cliente = { ...cliente, ...actualizado };
+		venta.value.nacionalidad = nacionalidadVenta;
+		editandoCliente.value = false;
+		Swal.fire({ title: 'Cliente actualizado', icon: 'success', timer: 3000, showConfirmButton: false });
+	} catch (err) {
+		console.error('Error al actualizar el cliente:', err);
+		Swal.fire('Error', 'No se pudo actualizar el cliente', 'error');
+	} finally {
+		guardandoCliente.value = false;
+	}
 };
 
 const buscarClientes = async () => {
@@ -1747,6 +1871,7 @@ const enviarConfirmacion = () => {
 	${incluye}
 
 	💰 ESTADO DE PAGO
+	* Total del servicio: S/ ${formatPrecio(totalFinal.value)}
 	* Adelanto Pagado: S/ ${formatPrecio(adelantoSum)}
 	* Pendiente de Pago: S/ ${formatPrecio(pendiente)}
 

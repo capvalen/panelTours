@@ -7,6 +7,7 @@ export const useAuthStore = defineStore('auth', () => {
   const token = ref(localStorage.getItem('token') || null)
 
   const isAuthenticated = computed(() => !!token.value)
+  const esAdministrador = computed(() => user.value?.perfil === 'administrador')
 
   const setUser = (userData) => {
     user.value = userData
@@ -43,6 +44,7 @@ export const useAuthStore = defineStore('auth', () => {
     user,
     token,
     isAuthenticated,
+    esAdministrador,
     setUser,
     setToken,
     logout,

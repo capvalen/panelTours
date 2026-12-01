@@ -5,7 +5,7 @@
 		<p class="mb-0" style="color:#3b82f6;">Grupo Euro Andino</p>
 	</div>
 
-	<div class="row g-3">
+	<div v-if="dashboard.esAdministrador" class="row g-3">
 		<div class="col-6 col-md">
 			<div class="card dashboard-card border-0 shadow-sm">
 				<div class="card-body text-center">
