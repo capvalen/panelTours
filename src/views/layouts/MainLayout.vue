@@ -66,7 +66,7 @@
 						<router-link to="/vehiculos" class="menuSubItem" v-if="puedeVer('logística')">
 							<div class="menuFila menuFila-sub"><i class="bi bi-truck"></i> Vehículos</div>
 						</router-link>
-						<router-link to="/hospedajes" class="menuSubItem d-none">
+						<router-link to="/hospedajes" class="menuSubItem" v-if="puedeVer('administrador')">
 							<div class="menuFila menuFila-sub"><i class="bi bi-building"></i> Hospedajes</div>
 						</router-link>
 						<router-link to="/proveedores" class="menuSubItem" v-if="puedeVer('logística')">
@@ -144,7 +144,7 @@
 						<router-link to="/vehiculos" v-if="puedeVer('logística')" class="menuFila-mobile menuSubItem-mobile" @click="closeOffcanvas">
 							<i class="bi bi-truck"></i> Vehículos
 						</router-link>
-						<router-link to="/hospedajes" class="menuFila-mobile menuSubItem-mobile d-none" @click="closeOffcanvas">
+						<router-link to="/hospedajes" v-if="puedeVer('administrador')" class="menuFila-mobile menuSubItem-mobile" @click="closeOffcanvas">
 							<i class="bi bi-building"></i> Hospedajes
 						</router-link>
 						<router-link to="/proveedores" v-if="puedeVer('logística')" class="menuFila-mobile menuSubItem-mobile" @click="closeOffcanvas">
