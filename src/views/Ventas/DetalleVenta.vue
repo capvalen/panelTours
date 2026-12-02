@@ -124,8 +124,8 @@
 								<button class="btn btn-sm btn-outline-primary" @click="abrirModalCambiarCliente">
 									<i class="bi bi-arrow-repeat"></i> Cambiar cliente
 								</button>
-								<button v-if="venta.cliente?.celular" class="btn btn-sm btn-success" @click="enviarConfirmacion">
-									<i class="bi bi-whatsapp"></i> Reserva confirmada
+								<button class="btn btn-sm btn-success" @click="abrirModalMensajesWhatsapp">
+									<i class="bi bi-whatsapp"></i> Enviar Mensajes de Whatsapp
 								</button>
 							</div>
 						</div>
@@ -755,6 +755,81 @@
 		</div>
 	</div>
 
+	<!-- Modal Enviar mensajes de WhatsApp -->
+	<div class="modal fade" id="modalMensajesWhatsapp" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+		<div class="modal-dialog modal-lg modal-dialog-scrollable">
+			<div class="modal-content">
+				<div class="modal-header">
+					<h5 class="modal-title"><i class="bi bi-whatsapp text-success"></i> Enviar mensaje de WhatsApp</h5>
+					<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+				</div>
+				<div class="modal-body">
+					<div class="row g-3">
+						<div class="col-md-4">
+							<h6 class="fw-bold text-muted small text-uppercase mb-2">Mensajes</h6>
+							<div v-if="configStore.mensajesWhatsapp.length === 0" class="text-muted small py-3">
+								<i class="bi bi-inbox"></i> No hay mensajes configurados.
+							</div>
+							<div v-else class="d-flex flex-column gap-2">
+								<button
+									v-for="m in configStore.mensajesWhatsapp"
+									:key="m.id"
+									type="button"
+									class="temporada-option text-start p-3 rounded-3 border"
+									:class="{ active: mensajeWhatsappId === m.id }"
+									@click="seleccionarMensajeWhatsapp(m)"
+								>
+									<div>
+										<i class="bi bi-whatsapp text-success me-1"></i>{{ m.valor?.titulo }}
+									</div>
+								</button>
+							</div>
+						</div>
+						<div class="col-md-8">
+							<template v-if="mensajeWhatsappPreview">
+								<div class="d-flex justify-content-between align-items-center mb-2">
+									<h6 class="fw-bold mb-0">{{ mensajeWhatsappPreview.titulo }}</h6>
+									
+								</div>
+								<div class="preview-mensaje-acciones">
+									<label class="preview-destino">
+										<span>Enviar a:</span>
+										<input
+											type="tel"
+											class="form-control form-control-sm"
+											v-model="telefonoWhatsappDestino"
+											placeholder="Número de WhatsApp"
+										/>
+									</label>
+									<button type="button" class="btn btn-sm btn-light shadow-sm" :disabled="!mensajeWhatsappPreview" @click="copiarMensajeWhatsappVenta">
+										<i class="bi bi-clipboard"></i> Copiar
+									</button>
+									<button type="button" class="btn btn-sm btn-success shadow-sm" :disabled="!mensajeWhatsappPreview" @click="enviarMensajeWhatsappVenta">
+										<i class="bi bi-whatsapp"></i> Enviar por WhatsApp
+									</button>
+								</div>
+								<div class="preview-mensaje-wrap" title="Doble clic para editar el mensaje" @dblclick="iniciarEdicionMensajeWhatsapp">
+									<div class="preview-mensaje" :class="{ 'preview-mensaje-editando': editandoMensajeWhatsapp }">
+										<div
+											class="preview-mensaje-cuerpo"
+											:contenteditable="editandoMensajeWhatsapp"
+											@blur="finalizarEdicionMensajeWhatsapp"
+											v-html="mensajeWhatsappPreview.html"
+										></div>
+									</div>
+								</div>
+							</template>
+							<div v-else class="h-100 d-flex flex-column align-items-center justify-content-center text-muted small py-5">
+								<i class="bi bi-arrow-left-circle fs-3"></i>
+								<p class="mt-2 mb-0">Selecciona un mensaje para ver la vista previa</p>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+
 	<!-- Modal Cambiar Cliente -->
 	<div class="modal fade" id="modalCambiarCliente" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
 		<div class="modal-dialog modal-sm modal-dialog-scrollable">
@@ -866,6 +941,7 @@
 </template>
 
 <style scoped>
+/* ── Lista y vista previa de mensajes WhatsApp ── */
 .temporada-option {
 	border: 2px solid #e9ecef !important;
 	background: #fff;
@@ -881,6 +957,73 @@
 .temporada-option.active {
 	border-color: #0d6efd !important;
 	background: #eef4ff;
+}
+
+.preview-mensaje-wrap {
+	position: relative;
+	padding-left: 9px;
+}
+
+.preview-mensaje-acciones {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	margin-bottom: 0.6rem;
+}
+
+.preview-destino {
+	display: flex;
+	align-items: center;
+	gap: 0.4rem;
+	margin-right: auto;
+	font-size: 0.85rem;
+	color: #495057;
+	white-space: nowrap;
+}
+
+.preview-destino input {
+	width: 12rem;
+}
+
+.preview-mensaje {
+	position: relative;
+	background: #dcf8c6;
+	border-radius: 8px 8px 8px 2px;
+	padding: 0.85rem 1rem;
+	font-size: 0.92rem;
+	line-height: 1.55;
+	color: #1f2d1f;
+	word-break: break-word;
+}
+
+.preview-mensaje::before {
+	content: '';
+	position: absolute;
+	top: 0;
+	left: -8px;
+	width: 10px;
+	height: 14px;
+	background: #dcf8c6;
+	clip-path: polygon(100% 0, 100% 100%, 0 0);
+}
+
+.preview-mensaje-cuerpo {
+	max-height: 420px;
+	overflow: auto;
+	white-space: pre-wrap;
+}
+
+.preview-mensaje-editando {
+	outline: 2px solid #0d6efd;
+	outline-offset: 2px;
+}
+
+.preview-mensaje-editando .preview-mensaje-cuerpo {
+	cursor: text;
+}
+
+.preview-mensaje :deep(a) {
+	color: #0b6bcb;
 }
 </style>
 
@@ -1881,76 +2024,162 @@ const confirmarEnvioLogistica = async () => {
 	}
 };
 
-const enviarConfirmacion = () => {
-	const cliente = venta.value?.cliente;
-	if (!cliente?.celular) return;
 
-	const nombre = clienteNombre.value;
-	const codigo = ventaIdFormateado.value;
-	const servicio = venta.value?.items?.[0]?.descripcion || 'Tour';
+// ── Enviar mensajes WhatsApp con las variables de venta ──
+const modalMensajesWhatsappInstance = ref(null);
+const mensajeWhatsappId = ref(null);
+const editandoMensajeWhatsapp = ref(false);
+const mensajeWhatsappEditado = ref(null);
+const telefonoWhatsappDestino = ref('');
 
-	// Calcular duración en días
-	let dias = 1;
-	if (venta.value?.fecha_inicio && venta.value?.fecha_fin) {
-		const d1 = new Date(venta.value.fecha_inicio.slice(0, 10));
-		const d2 = new Date(venta.value.fecha_fin.slice(0, 10));
-		dias = Math.max(1, Math.round((d2 - d1) / (1000 * 60 * 60 * 24)) + 1);
-	}
+const mensajeWhatsappSeleccionado = computed(() =>
+	configStore.mensajesWhatsapp.find((m) => m.id === mensajeWhatsappId.value) || null
+);
 
-	const fechaViaje = formatFecha(venta.value?.fecha_inicio);
-	const totalPersonasVal = totalPersonas.value;
-	const puntoRecojo = venta.value?.punto_recojo || 'Por confirmar';
-
-	// Incluye
-	const incluye = (venta.value?.incluye || []).map(i => '✅ ' + i).join('\n') || 'No especificado';
-
-	// Suma de adelantos
-	const adelantoSum = pagos.value
-		.filter(p => p.estado_pago?.toLowerCase() === 'adelantado')
-		.reduce((sum, p) => sum + Number(p.monto_abonado || 0), 0);
-
-	const pendiente = saldoPendiente.value;
-
-	// Link check-in
+const linkCheckinVenta = computed(() => {
 	const parametro = encodeForUrl({ id: route.params.id });
 	const baseUrl = import.meta.env.MODE === 'production' ? 'https://panel.grupoeuroandino.com/' : 'http://localhost:5173/';
-	const checkinUrl = baseUrl + 'recopilacion-datos.html?p=' + parametro;
+	return baseUrl + 'recopilacion-datos.html?p=' + parametro;
+});
 
-	const mensaje = `👋 ¡Hola, ${nombre}! Grupo Euro Andino le agradece su preferencia. Su reserva ha sido confirmada con éxito. 🎉
+const valoresWhatsappVenta = computed(() => {
+	const v = venta.value || {};
+	const items = v.items || [];
+	const servicios = items.map((i) => i.descripcion).filter(Boolean);
 
-	📌 DETALLES DE TU VIAJE
-	* Número de Reserva: ${codigo}
-	* Tour: ${servicio}
-	* Duración: ${dias} día(s)
-	* Fecha del Viaje: ${fechaViaje}
-	* Nro. de Viajeros: ${totalPersonasVal}
-	* Punto de Partida: ${puntoRecojo}
-	⚠️ Favor de presentarse 10 minutos antes de la partida.
+	// Nombre del viajero: solo sus nombres, sin apellidos.
+	const nombre = String(v.cliente?.nombres || v.cliente?.razon_social || '').trim() || '-';
+	// Nombre del servicio: título de la venta; si no existe, lista de servicios.
+	const nombreServicio = String(v.titulo || '').trim() || servicios.join(', ') || '-';
 
-	✅ INCLUYE:
-	${incluye}
+	// Duración: fecha_fin - fecha_inicio; si no hay fecha_fin, 1 día.
+	let dias = 1;
+	if (v.fecha_inicio && v.fecha_fin) {
+		const d1 = parseLocalDate(v.fecha_inicio);
+		const d2 = parseLocalDate(v.fecha_fin);
+		if (d1 && d2) {
+			dias = Math.max(1, Math.round((d2 - d1) / 86400000) + 1);
+		}
+	}
 
-	💰 ESTADO DE PAGO
-	* Total del servicio: S/ ${formatPrecio(totalFinal.value)}
-	* Adelanto Pagado: S/ ${formatPrecio(adelantoSum)}
-	* Pendiente de Pago: S/ ${formatPrecio(pendiente)}
+	const personas = Number(v.adults || 0) + Number(v.kids || 0) || totalPersonas.value || 0;
+	const incluye = (v.incluye || []).filter(Boolean).join(', ') || 'No especificado';
+	const adelanto = pagos.value
+		.filter((p) => p.estado_pago?.toLowerCase() === 'adelantado')
+		.reduce((sum, p) => sum + Number(p.monto_abonado || 0), 0);
 
-	📋 REGISTRO DE PASAJEROS (Obligatorio)
-	Para finalizar, por favor complete el manifiesto aquí: 👉 ${checkinUrl}
-
-	⚠️ CONDICIONES Y RESTRICCIONES:
-	1. Tolerancia: Máximo 10 min. de espera; luego es No Show sin derecho a reclamo.
-	2. Cancelaciones: No hay devoluciones. Reprogramaciones con 48h de anticipación.
-	3. Fuerza Mayor: No nos responsabilizamos por climas, paros o factores externos.
-	4. Objetos: El cuidado de pertenencias es responsabilidad del pasajero.
-	5. Documento: Obligatorio portar DNI o Pasaporte original.
-
-	¡Estamos felices de viajar con ustedes! 🚐✨`;
-
-		const telefono = String(cliente.celular).replace(/\D/g, '').replace(/^51/, '');
-		const wame = `https://api.whatsapp.com/send?phone=51${telefono}&text=${encodeURIComponent(mensaje)}`;
-		window.open(wame, '_blank');
+	return {
+		'{nombre}': nombre,
+		'{pago_total}': formatPrecio(totalFinal.value),
+		'{adelanto}': formatPrecio(adelanto),
+		'{pendiente}': formatPrecio(saldoPendiente.value),
+		'{codigo_tour}': String(Number(route.params.id) || ''),
+		'{nombre_servicio}': nombreServicio,
+		'{duracion}': `${dias} día${dias === 1 ? '' : 's'}`,
+		'{fecha_viaje}': formatFecha(v.fecha_inicio),
+		'{totalPersonas}': String(personas),
+		'{punto_partida}': v.punto_recojo || 'Por confirmar',
+		'{url_checkin}': linkCheckinVenta.value,
+		'{incluye}': incluye,
 	};
+});
+
+// Reemplazo en una sola pasada para no confundir {nombre} con {nombre_servicio}.
+const reemplazarVariablesWhatsappVenta = (texto) => {
+	const valores = valoresWhatsappVenta.value;
+	return String(texto ?? '').replace(/\{([a-zA-Z_]+)\}/g, (token) =>
+		Object.prototype.hasOwnProperty.call(valores, token) ? valores[token] : token
+	);
+};
+
+const htmlATextoWhatsapp = (html) => {
+	if (!html) return '';
+	const contenedor = document.createElement('div');
+	contenedor.innerHTML = String(html)
+		.replace(/<br\s*\/?>/gi, '\n')
+		.replace(/<\/(p|div|li|h[1-6])>/gi, '\n');
+	return (contenedor.textContent || '')
+		.replace(/\n{3,}/g, '\n\n')
+		.trim();
+};
+
+const mensajeWhatsappPreview = computed(() => {
+	const m = mensajeWhatsappSeleccionado.value;
+	if (!m) return null;
+	const contenido = mensajeWhatsappEditado.value ?? reemplazarVariablesWhatsappVenta(m?.valor?.contenido || '');
+	return {
+		titulo: m?.valor?.titulo || 'Mensaje',
+		html: contenido,
+		texto: htmlATextoWhatsapp(contenido),
+	};
+});
+
+const abrirModalMensajesWhatsapp = () => {
+	if (!modalMensajesWhatsappInstance.value) {
+		modalMensajesWhatsappInstance.value = new Modal(document.getElementById('modalMensajesWhatsapp'));
+	}
+	if (!mensajeWhatsappId.value && configStore.mensajesWhatsapp.length) {
+		mensajeWhatsappId.value = configStore.mensajesWhatsapp[0].id;
+	}
+	// Copia del celular del titular; editable para enviar a otro número.
+	const titular = personas.value.find((p) => p.es_titular);
+	telefonoWhatsappDestino.value = titular?.celular || venta.value?.cliente?.celular || '';
+	modalMensajesWhatsappInstance.value.show();
+};
+
+const seleccionarMensajeWhatsapp = (m) => {
+	mensajeWhatsappId.value = m.id;
+	mensajeWhatsappEditado.value = null;
+	editandoMensajeWhatsapp.value = false;
+};
+
+// Edición temporal de la vista previa (doble clic). No se guarda en la BD.
+const iniciarEdicionMensajeWhatsapp = () => {
+	if (!mensajeWhatsappPreview.value) return;
+	editandoMensajeWhatsapp.value = true;
+};
+
+const finalizarEdicionMensajeWhatsapp = (event) => {
+	if (!editandoMensajeWhatsapp.value) return;
+	mensajeWhatsappEditado.value = event?.target?.innerHTML ?? mensajeWhatsappPreview.value?.html ?? '';
+	editandoMensajeWhatsapp.value = false;
+};
+
+const enviarMensajeWhatsappVenta = () => {
+	const texto = mensajeWhatsappPreview.value?.texto;
+	if (!texto) return;
+	const digitos = String(telefonoWhatsappDestino.value ?? '').replace(/\D/g, '');
+	const telefono = digitos ? (digitos.length === 9 ? `51${digitos}` : digitos) : '';
+	const url = telefono
+		? `https://api.whatsapp.com/send?phone=${telefono}&text=${encodeURIComponent(texto)}`
+		: `https://api.whatsapp.com/send?text=${encodeURIComponent(texto)}`;
+	window.open(url, '_blank');
+};
+
+const copiarMensajeWhatsappVenta = async () => {
+	const texto = mensajeWhatsappPreview.value?.texto;
+	if (!texto) return;
+	try {
+		await navigator.clipboard.writeText(texto);
+	} catch {
+		const area = document.createElement('textarea');
+		area.value = texto;
+		area.style.position = 'fixed';
+		area.style.opacity = '0';
+		document.body.appendChild(area);
+		area.select();
+		document.execCommand('copy');
+		document.body.removeChild(area);
+	}
+	Swal.fire({
+		toast: true,
+		position: 'bottom-end',
+		icon: 'success',
+		title: 'Mensaje copiado',
+		showConfirmButton: false,
+		timer: 2000,
+	});
+};
 
 const copiarLinkCheckin = () => {
 	const parametro = encodeForUrl({ id: route.params.id });

@@ -1,6 +1,6 @@
 <script setup>
 import ModalSubirArchivo from '@/components/ModalSubirArchivo.vue'
-import { reactive, onMounted, watch, ref } from 'vue'
+import { reactive, onMounted, watch, ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useFormat } from '@/composables/formatos';
 import { useVehiculosStore } from '@/stores/vehiculoStore'
@@ -14,6 +14,10 @@ const vehiculoStore = useVehiculosStore()
 const comisionStore = useComisionesStore()
 const { vehiculoActual } = storeToRefs(vehiculoStore)
 const comisiones = ref([])
+
+const totalComisiones = computed(() =>
+	comisiones.value.reduce((suma, item) => suma + Number(item.monto || 0), 0)
+)
 
 const cargarComisiones = async () => {
 	try {
@@ -162,6 +166,15 @@ watch(
 									<td colspan="9" class="text-muted text-center">No hay cobros registrados</td>
 								</tr>
 							</tbody>
+							<tfoot>
+								<tr class="table-light fw-semibold">
+									<td colspan="4" class="text-end">Suma</td>
+									<td>{{ formatMoneda(0) }}</td>
+									<td>{{ formatMoneda(0) }}</td>
+									<td>{{ formatMoneda(0) }}</td>
+									<td colspan="2"></td>
+								</tr>
+							</tfoot>
 						</table>
 					</div>
 				</div>
@@ -197,6 +210,14 @@ watch(
 									<td colspan="8" class="text-muted text-center">No hay pagos por pagar</td>
 								</tr>
 							</tbody>
+							<tfoot>
+								<tr class="table-light fw-semibold">
+									<td colspan="4" class="text-end">Suma</td>
+									<td>{{ formatMoneda(0) }}</td>
+									<td>{{ formatMoneda(0) }}</td>
+									<td colspan="2"></td>
+								</tr>
+							</tfoot>
 						</table>
 					</div>
 				</div>
@@ -249,6 +270,13 @@ watch(
 									<td colspan="7" class="text-muted text-center">No hay comisiones registradas</td>
 								</tr>
 							</tbody>
+							<tfoot>
+								<tr class="table-light fw-semibold">
+									<td colspan="4" class="text-end">Suma</td>
+									<td>{{ formatMoneda(totalComisiones) }}</td>
+									<td colspan="2"></td>
+								</tr>
+							</tfoot>
 						</table>
 					</div>
 				</div>

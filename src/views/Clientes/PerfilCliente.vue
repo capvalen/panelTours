@@ -18,6 +18,9 @@ const vacunas = computed( ()=> clienteActual.value?.vacunas)
 const seguros = computed( ()=> clienteActual.value?.seguros)
 const archivos = computed( ()=> clienteActual.value?.archivos)
 const compras = computed(() => clienteActual.value?.ventas || [])
+const totalCompras = computed(() =>
+	compras.value.reduce((suma, compra) => suma + Number(compra.precio || 0), 0)
+)
 const MAX_CONCEPTO_LEN = 43
 
 const truncarTexto = (texto, max = MAX_CONCEPTO_LEN) => {
@@ -264,6 +267,13 @@ watch(
 						<td colspan="11" class="text-center text-muted">Sin compras registradas</td>
 					</tr>
 				</tbody>
+				<tfoot>
+					<tr class="table-light fw-semibold">
+						<td colspan="6" class="text-end">Suma</td>
+						<td>{{ formatMoneda(totalCompras) }}</td>
+						<td colspan="4"></td>
+					</tr>
+				</tfoot>
 			</table>
 			</div>
 		</div>

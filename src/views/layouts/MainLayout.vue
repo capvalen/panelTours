@@ -36,6 +36,9 @@
 				<router-link to="/logistica" v-if="puedeVer('logística')" :class="{ active: $route.path.startsWith('/logistica') }">
 					<div class="menuFila" :class="{ collapsed: collapsed }"><i class="bi bi-truck"></i> <span v-show="!collapsed">Logística</span></div>
 				</router-link>
+				<router-link to="/cierre-operativo" v-if="puedeVer('logística')" :class="{ active: $route.path.startsWith('/cierre-operativo') }">
+					<div class="menuFila" :class="{ collapsed: collapsed }"><i class="bi bi-clipboard-check"></i> <span v-show="!collapsed">Cierre operativo</span></div>
+				</router-link>
 				<router-link to="/cajas" v-if="puedeVer('caja')" :class="{ active: $route.path.startsWith('/caja') }">
 					<div class="menuFila" :class="{ collapsed: collapsed }"><i class="bi bi-piggy-bank"></i> <span v-show="!collapsed">Caja</span></div>
 				</router-link>
@@ -105,6 +108,9 @@
 					</router-link>
 					<router-link to="/logistica" v-if="puedeVer('logística')" class="menuFila-mobile" @click="closeOffcanvas">
 						<i class="bi bi-truck"></i> Logística
+					</router-link>
+					<router-link to="/cierre-operativo" v-if="puedeVer('logística')" class="menuFila-mobile" @click="closeOffcanvas">
+						<i class="bi bi-clipboard-check"></i> Cierre operativo
 					</router-link>
 
 					<!-- Tarifario -->

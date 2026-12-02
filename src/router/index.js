@@ -239,6 +239,11 @@ const router = createRouter({
 					props: true,
 				},
 				{
+					path: '/cierre-operativo',
+					name: 'CierreOperativo',
+					component: () => import('../views/Logistica/CierreOperativoView.vue'),
+				},
+				{
 					path: '/operaciones',
 					name: 'operaciones',
 					component: () => import('../views/Operaciones/OperacionesView.vue'),
@@ -298,6 +303,7 @@ const roleAccess = {
 	'/vehiculo': ['administrador', 'logística'],
 	'/proveedor': ['administrador', 'logística'],
 	'/logistica': ['administrador', 'logística'],
+	'/cierre-operativo': ['administrador', 'logística'],
 	'/caja': ['administrador', 'caja'],
 	'/pago': ['administrador', 'caja'],
 	'/cobro': ['administrador', 'caja'],

@@ -162,6 +162,13 @@ const variablesWhatsapp = [
 	{ codigo: '{adelanto}', descripcion: 'adelanto monetario del servicio' },
 	{ codigo: '{pendiente}', descripcion: 'saldo pendiente del servicio' },
 	{ codigo: '{codigo_tour}', descripcion: 'código del tour del servicio' },
+	{ codigo: '{nombre_servicio}', descripcion: 'nombre del servicio (ej: Tour Huancaya)' },
+	{ codigo: '{duracion}', descripcion: 'duración del servicio (ej: 1 día)' },
+	{ codigo: '{fecha_viaje}', descripcion: 'fecha del viaje (ej: 12/06/2027)' },
+	{ codigo: '{totalPersonas}', descripcion: 'total de personas (ej: 2 personas)' },
+	{ codigo: '{punto_partida}', descripcion: 'punto de partida (ej: Hospedaje del Centro)' },
+	{ codigo: '{url_checkin}', descripcion: 'enlace de check-in (ej: https://grupoeuroandino.com)' },
+	{ codigo: '{incluye}', descripcion: 'qué incluye el servicio (ej: Mochila y bastones)' },
 ];
 
 const filtroWhatsapp = ref('');
@@ -215,6 +222,13 @@ const valoresEjemploWhatsapp = {
 	'{adelanto}': '200',
 	'{pendiente}': '300',
 	'{codigo_tour}': '21',
+	'{nombre_servicio}': 'Tour Huancaya',
+	'{duracion}': '1 día',
+	'{fecha_viaje}': '12/06/2027',
+	'{totalPersonas}': '2 personas',
+	'{punto_partida}': 'Hospedaje del Centro',
+	'{url_checkin}': 'https://grupoeuroandino.com',
+	'{incluye}': 'Mochila y bastones',
 };
 
 const isPreviewMensajeOpen = ref(false);
@@ -754,9 +768,6 @@ onMounted(() => {
 							<div class="quill-wrapper">
 								<div ref="whatsappEditorContainer"></div>
 							</div>
-							<small class="text-muted">
-								Permitido: negrita, cursiva, subrayado y enlaces.
-							</small>
 						</div>
 						<div class="d-flex gap-2">
 							<button type="submit" class="btn btn-primary">

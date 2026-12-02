@@ -248,6 +248,44 @@
 									v-model="servicio.descripcion"
 									placeholder="Describir servicio..."
 								>
+								<!-- Hora del tour (se guarda en cotizacion.hora_inicio y al convertir pasa a ventas.hora_inicio) -->
+								<!-- Tour web con hora y hora2: elige entre ambas -->
+								<div
+									v-if="esServicioTour(servicio) && servicio.horasDisponibles && servicio.horasDisponibles.length > 1"
+									class="input-group input-group-sm mt-1"
+								>
+									<span class="input-group-text"><i class="bi bi-clock"></i></span>
+									<select
+										class="form-select form-select-sm"
+										v-model="servicio.hora_inicio"
+										title="Selecciona la hora del tour"
+									>
+										<option v-for="hora in servicio.horasDisponibles" :key="hora" :value="hora">{{ hora }}</option>
+									</select>
+								</div>
+								<!-- Una sola hora del tour web: se muestra fija, sin edición -->
+								<div v-else-if="esServicioTour(servicio) && servicio.horaBloqueada" class="input-group input-group-sm mt-1">
+									<span class="input-group-text"><i class="bi bi-clock"></i></span>
+									<input
+										type="text"
+										class="form-control form-control-sm hora-fija"
+										v-model="servicio.hora_inicio"
+										readonly
+										title="Hora definida por el tour"
+									>
+								</div>
+								<!-- Hora libre: selector nativo del navegador (evita valores inválidos) -->
+								<div v-else-if="esServicioTour(servicio)" class="mt-1">
+									<input
+										type="time"
+										class="form-control form-control-sm"
+										v-model="servicio.hora_inicio"
+										title="Hora del tour"
+									>
+									<small v-if="servicio.hora_inicio" class="form-text">
+										<i class="bi bi-clock me-1"></i>{{ horaA12(servicio.hora_inicio) }}
+									</small>
+								</div>
 							</td>
 							<td>
 								<input type="text" class="form-control form-control-sm" v-model="servicio.destino" placeholder="">
@@ -727,6 +765,45 @@ const getIcono = (tipo) => {
 	return iconos[tipo] || '📦';
 };
 
+const esServicioTour = (servicio) => servicio.tipo === 'tour' || servicio.tipo === 'web';
+
+// Convierte una hora 24h ("8:00", "08:00" o "08:00:00") a texto 12h: "08:00 a.m.".
+const horaA12 = (hora24) => {
+	if (!hora24) return '';
+	const match = String(hora24).match(/^(\d{1,2}):(\d{2})/);
+	if (!match) return '';
+	let horas = Number(match[1]);
+	if (horas > 23) return '';
+	const periodo = horas >= 12 ? 'p.m.' : 'a.m.';
+	const horas12 = horas % 12 || 12;
+	return `${String(horas12).padStart(2, '0')}:${match[2]} ${periodo}`;
+};
+
+// Acepta "08:00 a.m.", "8:00 pm", "02:30 p. m.", "20:00" y devuelve HH:MM en 24h (o null).
+const horaA24 = (texto) => {
+	if (!texto) return null;
+	const match = String(texto)
+		.trim()
+		.toLowerCase()
+		.match(/^(\d{1,2})(?::(\d{2}))?\s*(a\.?\s?m\.?|p\.?\s?m\.?)?$/);
+	if (!match) return null;
+	let horas = Number(match[1]);
+	const minutos = match[2] ? Number(match[2]) : 0;
+	const periodo = (match[3] || '').replace(/[.\s]/g, '');
+	if (minutos > 59) return null;
+	if (periodo && (horas < 1 || horas > 12)) return null;
+	if (!periodo && horas > 23) return null;
+	if (periodo) {
+		if (horas === 12) horas = periodo === 'am' ? 0 : 12;
+		else horas = periodo === 'am' ? horas : horas + 12;
+	}
+	return `${String(horas).padStart(2, '0')}:${String(minutos).padStart(2, '0')}`;
+};
+
+// La web envía 24h; devuelve "" si el valor no es una hora válida (null, undefined,
+// "null", "undefined", vacío, etc.), para no ofrecerla en el select.
+const normalizarHora = (hora) => horaA12(hora);
+
 const agregarServicio = (tipo) => {
 	if (!filtros.departamento) {
 		Swal.fire('Selecciona un departamento', 'Debes seleccionar un departamento antes de agregar un servicio.', 'warning');
@@ -749,6 +826,9 @@ const agregarServicio = (tipo) => {
 		precio_kids: 0,
 		descuento: 0,
 		motivo_descuento: '',
+		horasDisponibles: [],
+		hora_inicio: '',
+		horaBloqueada: false,
 	});
 	scrollTablaServicios();
 };
@@ -914,6 +994,13 @@ const agregarTourWeb = (tour) => {
 		? contenido.peruanos?.kids
 		: contenido.extranjeros?.kids) || 0;
 
+	// El contenido puede traer `hora`, `hora2` o ambas (alguna puede ser null).
+	const horasDisponibles = [...new Set(
+		[contenido.hora, contenido.hora2]
+			.map(normalizarHora)
+			.filter(Boolean)
+	)];
+
 	servicios.value.push({
 		tipo: 'web',
 		idTour: tour.id,
@@ -923,7 +1010,10 @@ const agregarTourWeb = (tour) => {
 		motivo_descuento: '',
 		precio_adulto,
 		precio_kids,
-		hora_inicio: contenido.hora || null,
+		horasDisponibles,
+		hora_inicio: horasDisponibles[0] || '',
+		// Con una sola hora disponible no se puede editar; con dos, se elige en un select.
+		horaBloqueada: horasDisponibles.length === 1,
 		descripcion: contenido.nombre || 'Tour web',
 	});
 	scrollTablaServicios();
@@ -991,6 +1081,12 @@ const guardarCotizacion = async () => {
 		return;
 	}
 
+	const tourConHoraInvalida = servicios.value.find(s => esServicioTour(s) && s.hora_inicio && !horaA24(s.hora_inicio));
+	if (tourConHoraInvalida) {
+		Swal.fire('Hora inválida', `La hora "${tourConHoraInvalida.hora_inicio}" del tour no es válida. Usa el formato 12h, por ejemplo <strong>02:30 p.m.</strong>.`, 'warning');
+		return;
+	}
+
 	const servicioConCero = servicios.value.find(s => calcularSubtotal(s) <= 0);
 	if (servicioConCero) {
 		const idx = servicios.value.indexOf(servicioConCero) + 1;
@@ -1010,7 +1106,7 @@ const guardarCotizacion = async () => {
 		const totalAdultos = servicios.value.reduce((sum, s) => sum + (Number(s.precio_adulto || 0) * filtros.adultos), 0);
 		const totalKids = servicios.value.reduce((sum, s) => sum + (Number(s.precio_kids || 0) * filtros.ninos), 0);
 		const totalGlobal = totalAPagar.value;
-		const horaInicio = servicios.value.find(s => s.hora_inicio)?.hora_inicio || null;
+		const horaInicio = horaA24(servicios.value.find(s => s.hora_inicio)?.hora_inicio);
 
 		// Preparar canasta: agregar precio (subtotal) a cada item
 		const canasta = servicios.value.map(s => ({
@@ -1022,7 +1118,7 @@ const guardarCotizacion = async () => {
 			descuento: Number(s.descuento || 0),
 			motivo_descuento: s.motivo_descuento || '',
 			id_tour: s.idTour || null,
-			hora_inicio: s.hora_inicio || null,
+			hora_inicio: horaA24(s.hora_inicio),
 			precio: calcularSubtotal(s),
 		}));
 
@@ -1071,3 +1167,12 @@ const guardarCotizacion = async () => {
 	}
 };
 </script>
+
+<style scoped>
+/* Hora fija del tour web (única): se ve gris para indicar que no es editable. */
+.hora-fija {
+	background-color: #e9ecef;
+	color: #6c757d;
+	cursor: not-allowed;
+}
+</style>
