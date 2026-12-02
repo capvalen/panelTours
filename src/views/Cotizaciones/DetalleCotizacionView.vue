@@ -57,7 +57,7 @@
 								<button
 									v-if="cotizacion.cliente?.id && !esClienteGenerico"
 									class="btn btn-sm btn-link p-0"
-									:title="editandoCliente ? 'Cancelar edición' : 'Editar celular y nacionalidad'"
+									:title="editandoCliente ? 'Cancelar edición' : 'Editar celular, correo y nacionalidad'"
 									@click="editandoCliente ? cancelarEdicionCliente() : iniciarEdicionCliente()"
 								>
 									<i class="bi" :class="editandoCliente ? 'bi-x-lg' : 'bi-pencil'"></i>
@@ -87,6 +87,19 @@
 												v-model="clienteEdit.celular"
 											>
 											<span v-else>{{ cotizacion.cliente?.celular || '-' }}</span>
+										</td>
+									</tr>
+									<tr>
+										<td class="text-muted small">Correo</td>
+										<td>
+											<input
+												v-if="editandoCliente"
+												type="email"
+												class="form-control form-control-sm"
+												autocomplete="off"
+												v-model="clienteEdit.correo"
+											>
+											<span v-else>{{ cotizacion.cliente?.correo || '-' }}</span>
 										</td>
 									</tr>
 									<tr>
@@ -470,6 +483,7 @@ import { useCotizacionStore } from '@/stores/cotizacionStore';
 import { useAuthStore } from '@/stores/auth';
 import { useClienteStore } from '@/stores/clienteStore';
 import { normalizarCelular, celularParaEditar, esCelularValido } from '@/composables/celular';
+import { normalizarCorreo, esCorreoValido } from '@/composables/correo';
 import Swal from 'sweetalert2';
 import { Modal } from 'bootstrap';
 
@@ -622,7 +636,7 @@ const seleccionarCliente = async (cliente) => {
 // ── Edición inline de celular y nacionalidad del cliente ──
 const editandoCliente = ref(false);
 const guardandoCliente = ref(false);
-const clienteEdit = ref({ celular: '', nacionalidad: 'peruano' });
+const clienteEdit = ref({ celular: '', correo: '', nacionalidad: 'peruano' });
 // Cliente genérico/sin identificar: nunca debe editarse.
 const esClienteGenerico = computed(() => Number(cotizacion.value?.cliente?.id) === 1);
 
@@ -633,6 +647,7 @@ const iniciarEdicionCliente = () => {
 	}
 	clienteEdit.value = {
 		celular: celularParaEditar(cotizacion.value?.cliente?.celular),
+		correo: cotizacion.value?.cliente?.correo || '',
 		nacionalidad: cotizacion.value?.cliente?.nacionalidad || 'peruano',
 	};
 	editandoCliente.value = true;
@@ -648,6 +663,11 @@ const guardarEdicionCliente = async () => {
 		Swal.fire('Validación', 'El celular debe tener entre 9 y 15 dígitos', 'warning');
 		return;
 	}
+	const correo = String(clienteEdit.value.correo ?? '').trim();
+	if (!esCorreoValido(correo)) {
+		Swal.fire('Validación', 'Ingresa un correo válido', 'warning');
+		return;
+	}
 	const cliente = cotizacion.value?.cliente;
 	if (!cliente?.id) return;
 	if (esClienteGenerico.value) {
@@ -660,6 +680,7 @@ const guardarEdicionCliente = async () => {
 		const actualizado = await clienteStore.actualizarCliente({
 			...cliente,
 			celular: normalizarCelular(celular),
+			correo: normalizarCorreo(correo),
 			nacionalidad: clienteEdit.value.nacionalidad,
 		});
 

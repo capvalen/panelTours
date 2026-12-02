@@ -101,7 +101,7 @@
 					<button
 						v-if="clienteReal"
 						class="btn btn-sm btn-link p-0"
-						:title="editandoCliente ? 'Cancelar edición' : 'Editar celular y nacionalidad'"
+						:title="editandoCliente ? 'Cancelar edición' : 'Editar celular, correo y nacionalidad'"
 						@click="editandoCliente ? cancelarEdicionCliente() : iniciarEdicionCliente()"
 					>
 						<i class="bi" :class="editandoCliente ? 'bi-x-lg' : 'bi-pencil'"></i>
@@ -140,7 +140,14 @@
 					</div>
 					<div class="col">
 						<label class="form-label text-muted small mb-0">Correo</label>
-						<p class="fw-semibold mb-0 fs-6">{{ clienteSeleccionado.correo || '-' }}</p>
+						<input
+							v-if="editandoCliente"
+							type="email"
+							class="form-control form-control-sm"
+							autocomplete="off"
+							v-model="clienteEdit.correo"
+						>
+						<p v-else class="fw-semibold mb-0 fs-6">{{ clienteSeleccionado.correo || '-' }}</p>
 					</div>
 				</div>
 				<div v-if="editandoCliente" class="d-flex justify-content-end gap-2 mt-3">
@@ -442,6 +449,7 @@ import api from '@/services/axios';
 import { useRoute, useRouter } from 'vue-router';
 import { useClienteStore } from '@/stores/clienteStore';
 import { normalizarCelular, celularParaEditar, esCelularValido } from '@/composables/celular';
+import { normalizarCorreo, esCorreoValido } from '@/composables/correo';
 import { useAuthStore } from '@/stores/auth';
 import { useDepartamentosStore } from '@/stores/departamentoStore';
 import { useCotizacionStore } from '@/stores/cotizacionStore';
@@ -605,7 +613,7 @@ const seleccionarCliente = (cliente) => {
 // ── Edición inline de celular y nacionalidad del cliente ──
 const editandoCliente = ref(false);
 const guardandoCliente = ref(false);
-const clienteEdit = reactive({ celular: '', nacionalidad: 'peruano' });
+const clienteEdit = reactive({ celular: '', correo: '', nacionalidad: 'peruano' });
 // Evita el lápiz mientras siga el cliente de relleno (sin selección real)
 // y con el cliente genérico (id 1), que nunca debe editarse.
 const clienteReal = computed(() =>
@@ -620,6 +628,7 @@ const iniciarEdicionCliente = () => {
 		return;
 	}
 	clienteEdit.celular = celularParaEditar(clienteSeleccionado.value.celular);
+	clienteEdit.correo = clienteSeleccionado.value.correo && clienteSeleccionado.value.correo !== '-' ? clienteSeleccionado.value.correo : '';
 	clienteEdit.nacionalidad = clienteSeleccionado.value.nacionalidad || 'peruano';
 	editandoCliente.value = true;
 };
@@ -634,6 +643,11 @@ const guardarEdicionCliente = async () => {
 		Swal.fire('Validación', 'El celular debe tener entre 9 y 15 dígitos', 'warning');
 		return;
 	}
+	const correo = String(clienteEdit.correo ?? '').trim();
+	if (!esCorreoValido(correo)) {
+		Swal.fire('Validación', 'Ingresa un correo válido', 'warning');
+		return;
+	}
 	if (!clienteSeleccionado.value?.id) return;
 	if (Number(clienteSeleccionado.value.id) === 1) {
 		Swal.fire('No permitido', 'El cliente genérico no se puede editar', 'info');
@@ -644,6 +658,7 @@ const guardarEdicionCliente = async () => {
 		const payload = {
 			...clienteSeleccionado.value,
 			celular: normalizarCelular(celular),
+			correo: normalizarCorreo(correo),
 			nacionalidad: clienteEdit.nacionalidad,
 		};
 		const actualizado = await clienteStore.actualizarCliente(payload);

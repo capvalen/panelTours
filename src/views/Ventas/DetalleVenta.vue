@@ -56,7 +56,7 @@
 								<button
 									v-if="venta.cliente?.id && !esClienteGenerico"
 									class="btn btn-sm btn-link p-0"
-									:title="editandoCliente ? 'Cancelar edición' : 'Editar celular y nacionalidad'"
+									:title="editandoCliente ? 'Cancelar edición' : 'Editar celular, correo y nacionalidad'"
 									@click="editandoCliente ? cancelarEdicionCliente() : iniciarEdicionCliente()"
 								>
 									<i class="bi" :class="editandoCliente ? 'bi-x-lg' : 'bi-pencil'"></i>
@@ -86,6 +86,19 @@
 												v-model="clienteEdit.celular"
 											>
 											<span v-else>{{ venta.cliente?.celular || '-' }}</span>
+										</td>
+									</tr>
+									<tr>
+										<td class="text-muted small">Correo</td>
+										<td>
+											<input
+												v-if="editandoCliente"
+												type="email"
+												class="form-control form-control-sm"
+												autocomplete="off"
+												v-model="clienteEdit.correo"
+											>
+											<span v-else>{{ venta.cliente?.correo || '-' }}</span>
 										</td>
 									</tr>
 									<tr>
@@ -219,6 +232,11 @@
 										</tbody>
 									</table>
 								</div>
+							</div>
+							<div class="mt-2 pt-2">
+								<span class="text-muted small">Emergencias:</span>
+								<span class="text-capitalize ms-1">{{ contactoEmergenciaTitular || '-' }}</span>
+								<span v-if="celularEmergenciaTitular" class="ms-1">- {{ celularEmergenciaTitular }}</span>
 							</div>
 						</div>
 					</div>
@@ -473,7 +491,18 @@
 												<span v-if="persona.es_titular" class="badge bg-primary ms-1">Titular</span>
 											</td>
 											<td>{{ persona.dni || '-' }}</td>
-											<td>{{ persona.celular || '-' }}</td>
+											<td>
+												<a
+													v-if="linkWhatsApp(persona.celular)"
+													:href="linkWhatsApp(persona.celular)"
+													target="_blank"
+													rel="noopener noreferrer"
+													class="text-decoration-none"
+												>
+													<i class="bi bi-whatsapp text-success me-1"></i>{{ persona.celular }}
+												</a>
+												<span v-else>{{ persona.celular || '-' }}</span>
+											</td>
 											<td>{{ capitalize(persona.parentesco || '-') }}</td>
 											<td>{{ formatFechaNacimiento(persona.fecha_nacimiento) }}</td>
 											<td>
@@ -866,6 +895,7 @@ import { useLogisticaStore } from '@/stores/logisticaStore';
 import { useCajaStore } from '@/stores/cajaStore';
 import { useClienteStore } from '@/stores/clienteStore';
 import { normalizarCelular, celularParaEditar, esCelularValido } from '@/composables/celular';
+import { normalizarCorreo, esCorreoValido } from '@/composables/correo';
 import { useProveedoresStore } from '@/stores/proveedorStore';
 import { useConfiguracionStore } from '@/stores/configuracionStore';
 import { useFormat } from '@/composables/formatos';
@@ -998,6 +1028,13 @@ const formatFechaDestino = (fecha) => {
 	return d.toLocaleDateString('es-PE', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 };
 
+// Enlace de WhatsApp: si el número tiene 9 dígitos se asume Perú y se antepone 51.
+const linkWhatsApp = (celular) => {
+	const digitos = String(celular ?? '').replace(/\D/g, '');
+	if (!digitos) return null;
+	return `https://wa.me/${digitos.length === 9 ? `51${digitos}` : digitos}`;
+};
+
 const stripHtml = (html) => {
 	if (!html) return '';
 	const tmp = document.createElement('div');
@@ -1056,6 +1093,16 @@ const totalPersonas = computed(() => {
 
 const faltanCheckin = computed(() => {
 	return Math.max(0, totalPersonas.value - personas.value.length);
+});
+
+const celularEmergenciaTitular = computed(() => {
+	const titular = personas.value.find(p => p.es_titular);
+	return titular?.celular_emergencia || '';
+});
+
+const contactoEmergenciaTitular = computed(() => {
+	const titular = personas.value.find(p => p.es_titular);
+	return titular?.contacto_emergencia || '';
 });
 
 const pagos = ref([]);
@@ -1292,7 +1339,13 @@ const anularPago = async (pago) => {
 const cargarPersonas = async () => {
 	try {
 		const res = await api.get('/personas', { params: { venta_id: route.params.id } });
-		personas.value = res.data;
+		// Titular primero, luego el resto por id ascendente.
+		personas.value = [...res.data].sort((a, b) => {
+			const titularA = a.es_titular ? 0 : 1;
+			const titularB = b.es_titular ? 0 : 1;
+			if (titularA !== titularB) return titularA - titularB;
+			return Number(a.id) - Number(b.id);
+		});
 	} catch (err) {
 		console.error('Error al cargar personas:', err);
 	}
@@ -1427,7 +1480,7 @@ const abrirModalCambiarCliente = () => {
 // ── Edición inline de celular y nacionalidad del cliente ──
 const editandoCliente = ref(false);
 const guardandoCliente = ref(false);
-const clienteEdit = ref({ celular: '', nacionalidad: 'peruano' });
+const clienteEdit = ref({ celular: '', correo: '', nacionalidad: 'peruano' });
 // Cliente genérico/sin identificar: nunca debe editarse.
 const esClienteGenerico = computed(() => Number(venta.value?.cliente?.id) === 1);
 
@@ -1439,6 +1492,7 @@ const iniciarEdicionCliente = () => {
 	}
 	clienteEdit.value = {
 		celular: celularParaEditar(venta.value?.cliente?.celular),
+		correo: venta.value?.cliente?.correo || '',
 		nacionalidad: venta.value?.cliente?.nacionalidad || 'peruano',
 	};
 	editandoCliente.value = true;
@@ -1454,6 +1508,11 @@ const guardarEdicionCliente = async () => {
 		Swal.fire('Validación', 'El celular debe tener entre 9 y 15 dígitos', 'warning');
 		return;
 	}
+	const correo = String(clienteEdit.value.correo ?? '').trim();
+	if (!esCorreoValido(correo)) {
+		Swal.fire('Validación', 'Ingresa un correo válido', 'warning');
+		return;
+	}
 	const cliente = venta.value?.cliente;
 	if (!cliente?.id) return;
 	if (esClienteGenerico.value) {
@@ -1466,6 +1525,7 @@ const guardarEdicionCliente = async () => {
 		const actualizado = await clienteStore.actualizarCliente({
 			...cliente,
 			celular: normalizarCelular(celular),
+			correo: normalizarCorreo(correo),
 			nacionalidad: clienteEdit.value.nacionalidad,
 		});
 

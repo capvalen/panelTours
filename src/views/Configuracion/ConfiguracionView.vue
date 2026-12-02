@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, ref, nextTick, watch } from 'vue';
+import { computed, onMounted, ref, nextTick, watch } from 'vue';
 import api from '@/services/axios';
 import { useAuthStore } from '@/stores/auth';
 import { useConfiguracionStore } from '@/stores/configuracionStore';
@@ -40,10 +40,6 @@ const initQuill = () => {
 const temporadaForm = ref({ titulo: '', contenido: '' });
 const editandoId = ref(null);
 const editandoRegistroId = ref(null);
-
-const cargarTemporadas = async () => {
-	await configStore.cargarTemporadas();
-};
 
 const guardarTemporada = async () => {
 	if (!temporadaForm.value.titulo.trim()) {
@@ -108,6 +104,231 @@ const resetFormTemporada = () => {
 	editandoRegistroId.value = null;
 	if (quillInstance) {
 		quillInstance.root.innerHTML = '';
+	}
+};
+
+// ── Mensajes de WhatsApp ──
+// Editor limitado: sin imágenes, tachado, listas, numeración ni tamaños de texto.
+const whatsappEditorContainer = ref(null);
+let whatsappQuillInstance = null;
+const whatsappForm = ref({ titulo: '', contenido: '' });
+
+// Vuelca whatsappForm.contenido dentro del editor (reemplaza lo que hubiera).
+const aplicarContenidoWhatsapp = () => {
+	if (!whatsappQuillInstance) return;
+	const html = whatsappForm.value.contenido || '';
+	whatsappQuillInstance.setContents([]);
+	if (html) {
+		whatsappQuillInstance.clipboard.dangerouslyPasteHTML(html);
+	}
+	whatsappQuillInstance.setSelection(whatsappQuillInstance.getLength() - 1, 0);
+};
+
+const initWhatsappQuill = () => {
+	nextTick(() => {
+		const el = whatsappEditorContainer.value;
+		if (!el) return;
+		// El editor se recrea si el contenedor anterior se destruyó al cambiar de pestaña.
+		if (whatsappQuillInstance && el.contains(whatsappQuillInstance.root)) {
+			// Instancia viva: se sincroniza el contenido para cargar el mensaje a editar.
+			aplicarContenidoWhatsapp();
+			return;
+		}
+		whatsappQuillInstance = new Quill(el, {
+			theme: 'snow',
+			placeholder: 'Escribe el mensaje. Usa {nombre} para el nombre del viajero...',
+			formats: ['bold', 'italic', 'underline', 'link'],
+			modules: {
+				toolbar: [
+					['bold', 'italic', 'underline'],
+					['link'],
+					['clean'],
+				],
+			},
+		});
+		whatsappQuillInstance.on('text-change', () => {
+			whatsappForm.value.contenido = whatsappQuillInstance.root.innerHTML;
+		});
+		aplicarContenidoWhatsapp();
+	});
+};
+
+const editandoWhatsappId = ref(null);
+const mostrarVariables = ref(false);
+
+const variablesWhatsapp = [
+	{ codigo: '{nombre}', descripcion: 'para poner el nombre del viajero' },
+	{ codigo: '{pago_total}', descripcion: 'pago total del servicio' },
+	{ codigo: '{adelanto}', descripcion: 'adelanto monetario del servicio' },
+	{ codigo: '{pendiente}', descripcion: 'saldo pendiente del servicio' },
+	{ codigo: '{codigo_tour}', descripcion: 'código del tour del servicio' },
+];
+
+const filtroWhatsapp = ref('');
+
+const mensajesWhatsappFiltrados = computed(() => {
+	const termino = filtroWhatsapp.value.trim().toLowerCase();
+	if (!termino) return configStore.mensajesWhatsapp;
+	return configStore.mensajesWhatsapp.filter((m) =>
+		String(m.valor?.titulo || '').toLowerCase().includes(termino)
+	);
+});
+
+// Convierte el HTML de Quill a texto plano (para copiar a WhatsApp).
+const htmlATexto = (html) => {
+	if (!html) return '';
+	const contenedor = document.createElement('div');
+	contenedor.innerHTML = String(html)
+		.replace(/<br\s*\/?>/gi, '\n')
+		.replace(/<\/(p|div|li|h[1-6])>/gi, '\n');
+	return (contenedor.textContent || '')
+		.replace(/\n{3,}/g, '\n\n')
+		.trim();
+};
+
+// Extracto de máximo 30 palabras para la lista.
+const MAX_PALABRAS_EXTRACTO = 25;
+const extractoMensaje = (html) => {
+	const texto = htmlATexto(html).replace(/\s+/g, ' ').trim();
+	if (!texto) return '';
+	const palabras = texto.split(' ');
+	if (palabras.length <= MAX_PALABRAS_EXTRACTO) return texto;
+	return palabras.slice(0, MAX_PALABRAS_EXTRACTO).join(' ') + '...';
+};
+
+// Inserta la variable en la posición del cursor (o al final si el editor no tenía foco).
+const insertarVariableWhatsapp = (codigo) => {
+	if (!whatsappQuillInstance) return;
+	const teniaFoco = whatsappQuillInstance.hasFocus();
+	const rango = whatsappQuillInstance.getSelection(true);
+	const limite = whatsappQuillInstance.getLength() - 1;
+	const index = teniaFoco && rango ? Math.min(rango.index, limite) : limite;
+	whatsappQuillInstance.insertText(index, codigo, 'user');
+	whatsappQuillInstance.setSelection(index + codigo.length, 0);
+	whatsappForm.value.contenido = whatsappQuillInstance.root.innerHTML;
+};
+
+// ── Previsualización del mensaje con datos de ejemplo ──
+const valoresEjemploWhatsapp = {
+	'{nombre}': 'Carlos',
+	'{pago_total}': '500',
+	'{adelanto}': '200',
+	'{pendiente}': '300',
+	'{codigo_tour}': '21',
+};
+
+const isPreviewMensajeOpen = ref(false);
+const mensajePreview = ref({ titulo: '', contenidoHtml: '', contenidoTexto: '' });
+
+const reemplazarVariablesWhatsapp = (texto) => {
+	let resultado = String(texto ?? '');
+	Object.entries(valoresEjemploWhatsapp).forEach(([codigo, valorEjemplo]) => {
+		resultado = resultado.split(codigo).join(valorEjemplo);
+	});
+	return resultado;
+};
+
+const abrirPreviewMensaje = (m) => {
+	const html = reemplazarVariablesWhatsapp(m?.valor?.contenido || '');
+	mensajePreview.value = {
+		titulo: m?.valor?.titulo || '',
+		contenidoHtml: html,
+		contenidoTexto: htmlATexto(html),
+	};
+	isPreviewMensajeOpen.value = true;
+};
+
+const cerrarPreviewMensaje = () => {
+	isPreviewMensajeOpen.value = false;
+};
+
+const copiarMensajePreview = async () => {
+	const texto = mensajePreview.value.contenidoTexto;
+	try {
+		await navigator.clipboard.writeText(texto);
+	} catch {
+		// Fallback para navegadores sin permiso de portapapeles.
+		const area = document.createElement('textarea');
+		area.value = texto;
+		area.style.position = 'fixed';
+		area.style.opacity = '0';
+		document.body.appendChild(area);
+		area.select();
+		document.execCommand('copy');
+		document.body.removeChild(area);
+	}
+	Swal.fire({
+		toast: true,
+		position: 'bottom-end',
+		icon: 'success',
+		title: 'Mensaje copiado',
+		showConfirmButton: false,
+		timer: 2000,
+	});
+};
+
+const guardarMensajeWhatsapp = async () => {
+	if (!whatsappForm.value.titulo.trim()) {
+		Swal.fire('Aviso', 'El título es obligatorio', 'warning');
+		return;
+	}
+	if (whatsappQuillInstance) {
+		whatsappForm.value.contenido = whatsappQuillInstance.root.innerHTML;
+	}
+	const contenido = whatsappForm.value.contenido;
+	if (!contenido || contenido === '<p><br></p>') {
+		Swal.fire('Aviso', 'El contenido es obligatorio', 'warning');
+		return;
+	}
+
+	try {
+		if (editandoWhatsappId.value) {
+			await configStore.actualizarMensajeWhatsapp(editandoWhatsappId.value, whatsappForm.value.titulo.trim(), contenido);
+			Swal.fire('Éxito', 'Mensaje actualizado', 'success');
+		} else {
+			await configStore.guardarMensajeWhatsapp(whatsappForm.value.titulo.trim(), contenido);
+			Swal.fire('Éxito', 'Mensaje creado', 'success');
+		}
+		resetFormWhatsapp();
+	} catch {
+		Swal.fire('Error', 'No se pudo guardar el mensaje', 'error');
+	}
+};
+
+const editarMensajeWhatsapp = (m) => {
+	whatsappForm.value = {
+		titulo: m.valor?.titulo || '',
+		contenido: m.valor?.contenido || '',
+	};
+	editandoWhatsappId.value = m.id;
+	initWhatsappQuill();
+};
+
+const eliminarMensajeWhatsapp = async (m) => {
+	const result = await Swal.fire({
+		title: '¿Eliminar mensaje?',
+		text: 'Esta acción no se puede deshacer',
+		icon: 'warning',
+		showCancelButton: true,
+		confirmButtonText: 'Sí, eliminar',
+		cancelButtonText: 'Cancelar',
+	});
+	if (!result.isConfirmed) return;
+
+	try {
+		await configStore.eliminarMensajeWhatsapp(m.id);
+		Swal.fire('Eliminado', 'Mensaje eliminado', 'success');
+		resetFormWhatsapp();
+	} catch {
+		Swal.fire('Error', 'No se pudo eliminar el mensaje', 'error');
+	}
+};
+
+const resetFormWhatsapp = () => {
+	whatsappForm.value = { titulo: '', contenido: '' };
+	editandoWhatsappId.value = null;
+	if (whatsappQuillInstance) {
+		whatsappQuillInstance.setContents([]);
 	}
 };
 
@@ -329,13 +550,17 @@ watch(activeTab, (val) => {
 	if (val === 'temporadas') {
 		initQuill();
 	}
+	if (val === 'whatsapp') {
+		initWhatsappQuill();
+	}
 });
 
 onMounted(() => {
 	if (authStore.user?.perfil === 'administrador') {
 		listarUsuarios();
 	}
-	cargarTemporadas();
+	// Una sola carga trae temporadas y mensajes de WhatsApp.
+	configStore.cargarTodas();
 });
 </script>
 
@@ -356,6 +581,11 @@ onMounted(() => {
 			<li class="nav-item">
 				<button class="nav-link" :class="{ active: activeTab === 'temporadas' }" @click="activeTab = 'temporadas'">
 					<i class="bi bi-calendar-event me-1"></i> Contenido de temporadas
+				</button>
+			</li>
+			<li class="nav-item">
+				<button class="nav-link" :class="{ active: activeTab === 'whatsapp' }" @click="activeTab = 'whatsapp'">
+					<i class="bi bi-whatsapp me-1"></i> Mensajes WhatsApp
 				</button>
 			</li>
 			<li class="nav-item">
@@ -482,6 +712,123 @@ onMounted(() => {
 				</div>
 			</div>
 		</div>
+		<!-- ══════════ TAB: MENSAJES WHATSAPP ══════════ -->
+		<div class="config-section" v-if="activeTab === 'whatsapp'">
+			<div class="row g-4">
+				<!-- Formulario a la izquierda -->
+				<div class="col-md-5">
+					<h3>{{ editandoWhatsappId !== null ? 'Editar mensaje' : 'Nuevo mensaje' }}</h3>
+					<div class="alert alert-info py-2 px-3 small">
+						<i class="bi bi-info-circle me-1"></i>
+						Puedes usar variables en el mensaje.
+						<button
+							type="button"
+							class="btn btn-link btn-sm p-0 align-baseline fw-semibold"
+							@click="mostrarVariables = !mostrarVariables"
+						>
+							{{ mostrarVariables ? 'Ocultar variables' : 'Mostrar variables' }}
+							<i class="bi ms-1" :class="mostrarVariables ? 'bi-chevron-up' : 'bi-chevron-down'"></i>
+						</button>
+						<ul v-if="mostrarVariables" class="mb-0 mt-2 ps-3">
+							<li v-for="v in variablesWhatsapp" :key="v.codigo">
+								<button
+									type="button"
+									class="btn btn-link btn-sm p-0 align-baseline"
+									:title="'Insertar ' + v.codigo"
+									@mousedown.prevent
+									@click="insertarVariableWhatsapp(v.codigo)"
+								>
+									<code>{{ v.codigo }}</code>
+								</button>
+								{{ v.descripcion }}
+							</li>
+						</ul>
+					</div>
+					<form @submit.prevent="guardarMensajeWhatsapp">
+						<div class="form-group">
+							<label>Título <span class="text-danger">*</span></label>
+							<input type="text" class="form-control" v-model="whatsappForm.titulo" placeholder="Ej: Recordatorio de recojo" required>
+						</div>
+						<div class="form-group">
+							<label>Mensaje <span class="text-danger">*</span></label>
+							<div class="quill-wrapper">
+								<div ref="whatsappEditorContainer"></div>
+							</div>
+							<small class="text-muted">
+								Permitido: negrita, cursiva, subrayado y enlaces.
+							</small>
+						</div>
+						<div class="d-flex gap-2">
+							<button type="submit" class="btn btn-primary">
+								<i class="bi" :class="editandoWhatsappId !== null ? 'bi-check-lg' : 'bi-plus-lg'"></i>
+								{{ editandoWhatsappId !== null ? 'Actualizar' : 'Guardar' }}
+							</button>
+							<button v-if="editandoWhatsappId !== null" type="button" class="btn btn-outline-secondary" @click="resetFormWhatsapp">
+								Cancelar
+							</button>
+						</div>
+					</form>
+				</div>
+
+				<!-- Lista de mensajes a la derecha -->
+				<div class="col-md-7">
+					<div class="d-flex justify-content-between align-items-center gap-2 flex-wrap mb-2">
+						<h3 class="mb-0">Mensajes registrados</h3>
+						<div class="input-group input-group-sm filtro-whatsapp">
+							<span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+							<input
+								type="text"
+								class="form-control"
+								v-model="filtroWhatsapp"
+								placeholder="Buscar por título..."
+								aria-label="Buscar mensaje por título"
+							>
+							<button
+								v-if="filtroWhatsapp"
+								type="button"
+								class="btn btn-outline-secondary"
+								title="Limpiar"
+								@click="filtroWhatsapp = ''"
+							>
+								<i class="bi bi-x-lg"></i>
+							</button>
+						</div>
+					</div>
+					<div v-if="configStore.mensajesWhatsapp.length === 0" class="text-muted text-center py-4">
+						<i class="bi bi-inbox fs-1"></i>
+						<p class="mt-2">No hay mensajes registrados</p>
+					</div>
+					<div v-else-if="mensajesWhatsappFiltrados.length === 0" class="text-muted text-center py-4">
+						<i class="bi bi-search fs-1"></i>
+						<p class="mt-2">No se encontraron mensajes para "{{ filtroWhatsapp }}"</p>
+					</div>
+					<div v-else class="temporadas-list">
+						<div v-for="m in mensajesWhatsappFiltrados" :key="m.id" class="temporada-card">
+							<div class="temporada-header">
+								<h5 class="mb-0">
+									{{ m.valor?.titulo }}
+									<span class="badge bg-light text-dark border ms-1 small">
+										<i class="bi bi-whatsapp text-success"></i>
+									</span>
+								</h5>
+								<div class="d-flex gap-1">
+									<button class="btn btn-sm btn-outline-success" @click="abrirPreviewMensaje(m)" title="Visualizar mensaje">
+										<i class="bi bi-eye"></i>
+									</button>
+									<button class="btn btn-sm btn-outline-primary" @click="editarMensajeWhatsapp(m)" title="Editar">
+										<i class="bi bi-pencil"></i>
+									</button>
+									<button class="btn btn-sm btn-outline-danger" @click="eliminarMensajeWhatsapp(m)" title="Eliminar">
+										<i class="bi bi-trash"></i>
+									</button>
+								</div>
+							</div>
+							<div class="temporada-contenido">{{ extractoMensaje(m.valor?.contenido) }}</div>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
 		<!-- ══════════ TAB: SISTEMA ══════════ -->
 		<div class="config-section" v-if="activeTab === 'sistema'">
 			<h3>Sistema</h3>
@@ -502,6 +849,35 @@ onMounted(() => {
 				<p class="text-muted small mt-2 mb-0">{{ DESCOMPRIMIR_URL }}</p>
 			</div>
 			<pre v-if="logDescompresion" class="sistema-log">{{ logDescompresion }}</pre>
+		</div>
+	</div>
+
+	<!-- ══════════ MODAL: VISUALIZAR MENSAJE WHATSAPP ══════════ -->
+	<div class="modal-backdrop" v-if="isPreviewMensajeOpen" @click.self="cerrarPreviewMensaje">
+		<div class="modal-card">
+			<div class="d-flex justify-content-between align-items-center mb-2">
+				<h3 class="mb-0">
+					<i class="bi bi-whatsapp text-success me-1"></i>
+					{{ mensajePreview.titulo || 'Mensaje' }}
+				</h3>
+				<button type="button" class="btn btn-sm btn-link p-0" @click="cerrarPreviewMensaje" title="Cerrar">
+					<i class="bi bi-x-lg"></i>
+				</button>
+			</div>
+			<p class="text-muted small mb-2">
+				Previsualización con datos de ejemplo.
+			</p>
+			<div class="preview-mensaje-wrap">
+				<div class="preview-mensaje">
+					<div class="preview-mensaje-cuerpo" v-html="mensajePreview.contenidoHtml"></div>
+				</div>
+			</div>
+			<div class="modal-actions">
+				<button type="button" class="btn btn-outline-secondary" @click="cerrarPreviewMensaje">Cerrar</button>
+				<button type="button" class="btn btn-success" @click="copiarMensajePreview">
+					<i class="bi bi-clipboard me-1"></i> Copiar mensaje
+				</button>
+			</div>
 		</div>
 	</div>
 
@@ -769,5 +1145,52 @@ onMounted(() => {
 .temporada-contenido :deep(ol) {
 	padding-left: 1.5rem;
 	margin: 0.5rem 0;
+}
+
+.filtro-whatsapp {
+	width: 240px;
+	max-width: 100%;
+}
+
+/* ── Previsualización de mensaje WhatsApp ── */
+.preview-mensaje-wrap {
+	position: relative;
+	padding-left: 9px;
+	margin-bottom: 0.5rem;
+}
+
+.preview-mensaje {
+	position: relative;
+	background: #dcf8c6;
+	border-radius: 8px 8px 8px 2px;
+	padding: 0.85rem 1rem;
+	font-size: 0.92rem;
+	line-height: 1.55;
+	color: #1f2d1f;
+	word-break: break-word;
+}
+
+/* Colita de burbuja de chat (mensaje entrante, arriba a la izquierda) */
+.preview-mensaje::before {
+	content: '';
+	position: absolute;
+	top: 0;
+	left: -8px;
+	width: 10px;
+	height: 14px;
+	background: #dcf8c6;
+	clip-path: polygon(100% 0, 100% 100%, 0 0);
+	border-bottom-left-radius: 2px;
+}
+
+/* El scroll va en el cuerpo para que la colita no se recorte */
+.preview-mensaje-cuerpo {
+	max-height: 320px;
+	overflow: auto;
+	white-space: pre-wrap;
+}
+
+.preview-mensaje :deep(a) {
+	color: #0b6bcb;
 }
 </style>

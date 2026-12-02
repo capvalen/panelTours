@@ -43,9 +43,7 @@
 							</button>
 						</div>
 					</div>
-				</div>
-				<div class="row mt-2">
-					<div class="col-12">
+					<div class="col-md-2 d-flex justify-content-end">
 						<router-link to="/cotizacion/nueva" class="btn btn-sm btn-outline-primary text-nowrap">
 							<i class="bi bi-star"></i> Nueva cotización
 						</router-link>
