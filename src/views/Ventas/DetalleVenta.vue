@@ -351,7 +351,20 @@
 						<tbody>
 							<tr v-for="(item, index) in venta.items" :key="item.id">
 								<td class="text-center text-muted">{{ index + 1 }}</td>
-								<td>{{ getIcono(item.tipo) }} {{ capitalize(item.tipo) }}</td>
+								<td>
+									{{ getIcono(item.tipo) }} {{ capitalize(item.tipo) }}
+									<button
+										v-if="item.tipo === 'hospedaje'"
+										class="btn btn-sm btn-link text-primary p-0 ms-1 align-baseline"
+										@click="abrirOffcanvasHospedaje(item)"
+										title="Asociar hospedaje"
+									>
+										<i class="bi bi-box-arrow-in-right"></i>
+									</button>
+									<span v-if="asignacionesHospedaje[item.id]" class="badge bg-success-subtle text-success-emphasis border border-success-subtle ms-1 fw-normal">
+										<i class="bi bi-building"></i> {{ asignacionesHospedaje[item.id].hospedaje }}
+									</span>
+								</td>
 								<td>{{ item.descripcion || '-' }}</td>
 								<td class="text-end">S/ {{ formatPrecio(item.precio_adulto) }}</td>
 								<td class="text-end">S/ {{ formatPrecio(item.precio_kids) }}</td>
@@ -938,6 +951,13 @@
 			</div>
 		</div>
 	</div>
+
+	<!-- Offcanvas Asociar hospedaje -->
+	<OffcanvasAsociarHospedaje
+		ref="offcanvasHospedajeRef"
+		:departamento-id="venta?.departamento_id ?? venta?.departamento?.id"
+		@seleccionado="alSeleccionarHospedaje"
+	/>
 </template>
 
 <style scoped>
@@ -1044,6 +1064,7 @@ import { useConfiguracionStore } from '@/stores/configuracionStore';
 import { useFormat } from '@/composables/formatos';
 import Swal from 'sweetalert2';
 import { Modal } from 'bootstrap';
+import OffcanvasAsociarHospedaje from '@/components/OffcanvasAsociarHospedaje.vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -1058,6 +1079,19 @@ const configStore = useConfiguracionStore();
 const { encodeForUrl, formatMoneda, fechaLatamSimple, capitalize } = useFormat();
 
 const venta = ref(null);
+
+// ── Asociar hospedaje (offcanvas derecho) ──
+// Solo visualización: la selección no se registra aún en la base de datos.
+const offcanvasHospedajeRef = ref(null);
+const asignacionesHospedaje = ref({});
+
+const abrirOffcanvasHospedaje = (item) => {
+	offcanvasHospedajeRef.value?.abrir(item);
+};
+
+const alSeleccionarHospedaje = ({ item, hospedaje }) => {
+	asignacionesHospedaje.value[item.id] = hospedaje;
+};
 const cargando = ref(true);
 const error = ref('');
 

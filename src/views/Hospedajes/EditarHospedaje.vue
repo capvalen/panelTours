@@ -71,7 +71,7 @@ function guardar() {
 					<div class="row mb-3">
 						<div class="col-md-6">
 							<label for="ruc" class="form-label">R.U.C. <span class="text-danger">*</span></label>
-							<input type="text" class="form-control" id="ruc" v-model="nuevo.ruc">
+							<input type="text" class="form-control" id="ruc" v-model="nuevo.ruc" readonly>
 						</div>
 						<div class="col-md-6">
 							<label for="hospedaje" class="form-label">Nombre del hospedaje <span class="text-danger">*</span></label>

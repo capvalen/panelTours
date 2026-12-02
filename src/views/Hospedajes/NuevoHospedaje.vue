@@ -3,6 +3,7 @@ import { reactive, onMounted, ref } from 'vue'
 import { useHospedajesStore } from '@/stores/hospedajeStore'
 import Swal from 'sweetalert2'
 import { useFormat } from '@/composables/formatos'
+import api from '@/services/axios';
 import { normalizarCelular } from '@/composables/celular'
 
 const hospedajeStore = useHospedajesStore()
@@ -29,6 +30,58 @@ const nuevo = reactive({
 onMounted(async () => {
 	departamentos.value = await listaDepartamentos()
 })
+
+// Búsqueda del RUC en la base de datos (como el DNI con RENIEC en clientes)
+const notificar = (mensaje, icono) => {
+	Swal.fire({
+		toast: true,
+		position: 'bottom-end',
+		icon: icono,
+		title: mensaje,
+		showConfirmButton: false,
+		timer: 2500,
+		timerProgressBar: true,
+	})
+}
+
+let rucTimer = null
+
+function buscarRucDebounced() {
+	clearTimeout(rucTimer)
+	rucTimer = setTimeout(() => {
+		buscarRucDb()
+	}, 500)
+}
+
+async function buscarRucDb() {
+	const ruc = nuevo.ruc?.trim()
+	if (!ruc || ruc.length !== 11) return;
+
+	// Consulta SUNAT para autocompletar razón social y dirección
+	try {
+		const resp = await api.get(`/empresas/sunat/${ruc}`);
+		nuevo.hospedaje = resp.data.razon_social || nuevo.hospedaje
+		nuevo.direccion = resp.data.direccion || nuevo.direccion
+		notificar('RUC encontrado', 'success')
+	} catch (error) {
+		if (error?.response?.status !== 404) {
+			console.error(error)
+			return
+		}
+		notificar('RUC no encontrado en SUNAT', 'error')
+		return
+	}
+
+	// Verifica duplicados en la base de datos
+	try {
+		const response = await api.get('/hospedajes', { params: { buscar: ruc } });
+		const existente = (response.data || []).find(h => h.ruc === ruc);
+		if (existente)
+			notificar(`El RUC ya está registrado: "${existente.hospedaje}"`, 'error')
+	} catch (error) {
+		console.error(error)
+	}
+}
 
 function guardar() {
 	if (nuevo.hospedaje == '') {
@@ -76,7 +129,13 @@ function guardar() {
 					<div class="row mb-3">
 						<div class="col-md-6">
 							<label for="ruc" class="form-label">R.U.C.</label>
-							<input type="text" class="form-control" id="ruc" v-model="nuevo.ruc">
+							<div class="input-group">
+								<input type="text" class="form-control" id="ruc" v-model="nuevo.ruc" maxlength="11"
+									@input="buscarRucDebounced" @keyup.enter="buscarRucDb()">
+								<button class="btn btn-outline-secondary" type="button" @click="buscarRucDb()" title="Buscar RUC en SUNAT">
+									<i class="bi bi-search"></i>
+								</button>
+							</div>
 						</div>
 						<div class="col-md-6">
 							<label for="hospedaje" class="form-label">Nombre del hospedaje <span class="text-danger">*</span></label>
