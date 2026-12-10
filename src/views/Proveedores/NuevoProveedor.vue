@@ -24,12 +24,13 @@ const nuevo = reactive({
 })
 
 function  guardar(){
-	if(nuevo.ruc == '' || nuevo.razon_social == ''){
+	if(nuevo.razon_social == ''){
 		Swal.fire('Error', 'Por favor complete todos los campos obligatorios', 'error')
 		return
 	}
 	
 	nuevo.celular = normalizarCelular(nuevo.celular)
+	nuevo.ruc = nuevo.ruc?.trim() || null
 
 	proveedorStore.guardar(nuevo)
 		.then( resp => {
@@ -69,7 +70,7 @@ onMounted(() => {
 					<h5 class="mb-4"><strong>Datos del proveedor</strong></h5>
 					<div class="row mb-3">
 						<div class="col-md-6">
-							<label for="ruc" class="form-label">R.U.C. <span class="text-danger">*</span></label>
+							<label for="ruc" class="form-label">R.U.C.</label>
 							<input type="text" class="form-control" id="ruc" v-model="nuevo.ruc">
 						</div>
 						<div class="col-md-6">
@@ -83,11 +84,8 @@ onMounted(() => {
 							<label for="categoria" class="form-label">Categoría</label>
 							<select class="form-select" id="categoria" v-model="nuevo.categoria">
 								<option value="agencia">Agencia</option>
-								<option value="alojamiento">Alojamiento</option>
-								<option value="guía">Guía</option>
 								<option value="local">Local</option>
 								<option value="restaurant">Restaurant</option>
-								<option value="transporte">Transporte</option>
 								<option value="vendedor">Vendedor</option>
 							</select>
 						</div>

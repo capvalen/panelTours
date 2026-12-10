@@ -169,7 +169,13 @@
 
 			<!-- Contenido principal -->
 			<div class="col pt-3" style="min-width: 0;">
-				<router-view class="container-fluid"></router-view>
+				<router-view v-slot="{ Component }">
+					<Transition name="fade" mode="out-in">
+						<div :key="$route.fullPath">
+							<component :is="Component" class="container-fluid" />
+						</div>
+					</Transition>
+				</router-view>
 				<footer class="text-center text-muted small py-3 mt-3">
 					Grupo Euro Andino &middot; <i class="bi bi-pc-display"></i> v{{ appVersion }}
 				</footer>
@@ -224,6 +230,16 @@ onMounted(async () => {
 </script>
 
 <style>
+.fade-enter-active,
+.fade-leave-active {
+	transition: opacity 0.22s ease;
+}
+
+.fade-enter-from,
+.fade-leave-to {
+	opacity: 0;
+}
+
 #rowMenu {
 	background: linear-gradient(180deg, #3b82f6 0%, #bfdbfe 50%, #bae6fd 100%);
 	height: 100%;

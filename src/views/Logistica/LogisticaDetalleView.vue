@@ -84,7 +84,7 @@
 										</button>
 									</template>
 									<template v-else>
-										<input type="number" step="1" min="0" class="form-control form-control-sm d-inline-block" style="width: 110px;" v-model="comisionEditMonto">
+										<input type="number" step="1" min="0" class="form-control form-control-sm d-inline-block" style="width: 110px;" v-model="comisionEditMonto" @keyup.enter="guardarComision('guia')">
 										<button class="btn btn-sm btn-success" @click="guardarComision('guia')" title="Guardar"><i class="bi bi-check-lg"></i></button>
 										<button class="btn btn-sm btn-outline-secondary" @click="cancelarEdicionComision" title="Cancelar"><i class="bi bi-x-lg"></i></button>
 									</template>
@@ -121,7 +121,7 @@
 										</button>
 									</template>
 									<template v-else>
-										<input type="number" step="1" min="0" class="form-control form-control-sm d-inline-block" style="width: 110px;" v-model="comisionEditMonto">
+										<input type="number" step="1" min="0" class="form-control form-control-sm d-inline-block" style="width: 110px;" v-model="comisionEditMonto" @keyup.enter="guardarComision('vehiculo')">
 										<button class="btn btn-sm btn-success" @click="guardarComision('vehiculo')" title="Guardar"><i class="bi bi-check-lg"></i></button>
 										<button class="btn btn-sm btn-outline-secondary" @click="cancelarEdicionComision" title="Cancelar"><i class="bi bi-x-lg"></i></button>
 									</template>
@@ -140,13 +140,48 @@
 							</button>
 						</div>
 						<div class="col-md-4 d-flex flex-column">
+							<strong class="small">Agencia</strong>
+							<div v-if="logistica.agencia" class="small text-muted mt-1">
+								<div><span class="fw-semibold">RUC:</span> {{ logistica.agencia.ruc || '-' }}</div>
+								<div><span class="fw-semibold">Razón social:</span> {{ logistica.agencia.razon_social || '-' }}</div>
+								<div><span class="fw-semibold">Contacto:</span> {{ logistica.agencia.contacto || '-' }}</div>
+								<div><span class="fw-semibold">Celular:</span> {{ logistica.agencia.celular || '-' }}</div>
+								<div class="mt-1 d-flex align-items-center gap-1">
+									<span class="fw-semibold">Comisión:</span>
+									<template v-if="editandoComisionTipo !== 'agencia'">
+										<span>S/ {{ formatNum(comisionAgencia?.monto) }}</span>
+										<button class="btn btn-sm btn-link p-0" @click="iniciarEdicionComision('agencia')" title="Editar comisión">
+											<i class="bi bi-pencil"></i>
+										</button>
+									</template>
+									<template v-else>
+										<input type="number" step="1" min="0" class="form-control form-control-sm d-inline-block" style="width: 110px;" v-model="comisionEditMonto" @keyup.enter="guardarComision('agencia')">
+										<button class="btn btn-sm btn-success" @click="guardarComision('agencia')" title="Guardar"><i class="bi bi-check-lg"></i></button>
+										<button class="btn btn-sm btn-outline-secondary" @click="cancelarEdicionComision" title="Cancelar"><i class="bi bi-x-lg"></i></button>
+									</template>
+								</div>
+								<div class="mt-1 d-flex gap-1" v-if="logistica.estado !== 'finalizado'">
+									<button class="btn btn-sm btn-outline-danger" @click="quitarAgencia">
+										<i class="bi bi-arrow-bar-left"></i> Retirar
+									</button>
+								</div>
+							</div>
+							<button v-else-if="logistica.estado !== 'finalizado'" class="btn btn-sm btn-outline-secondary mt-1 align-self-start" @click="abrirModalAgencia">
+								<i class="bi bi-building"></i> Agregar agencia
+							</button>
+						</div>
+					</div>
+					<div class="row g-2 mt-2">
+						<div class="col-12">
 							<strong class="small">Compartir</strong>
-							<button class="btn btn-sm btn-outline-primary mt-1 align-self-start" @click="copiarLinkManifiesto">
-								<i class="bi bi-share"></i> Compartir Manifiesto Completo
-							</button>
-							<button class="btn btn-sm btn-outline-secondary mt-1 align-self-start" @click="copiarLinkManifiestoPasajeros">
-								<i class="bi bi-person-lines-fill"></i> Compartir Manifiesto Pasajeros
-							</button>
+							<div class="d-flex flex-wrap gap-2 mt-1">
+								<button class="btn btn-sm btn-outline-primary" @click="copiarLinkManifiesto">
+									<i class="bi bi-share"></i> Compartir Manifiesto Completo
+								</button>
+								<button class="btn btn-sm btn-outline-secondary" @click="copiarLinkManifiestoPasajeros">
+									<i class="bi bi-person-lines-fill"></i> Compartir Manifiesto Pasajeros
+								</button>
+							</div>
 						</div>
 					</div>
 				</div>
@@ -253,6 +288,41 @@
 						<span>Total de pasajeros: {{ totalPasajeros }}</span>
 						<span>Total a cobrar en ruta: S/ {{ formatNum(totalCobrar) }}</span>
 					</div>
+
+					<div class="card mt-3">
+						<div class="card-body">
+							<div class="d-flex justify-content-between align-items-center">
+								<div>
+									<h6 class="fw-bold mb-0 text-danger"><i class="bi bi-exclamation-triangle"></i> Incidentes</h6>
+									<p class="text-muted small mb-0">¿Hubo algún incidente? Regístralo aquí.</p>
+								</div>
+								<router-link
+									v-if="logistica.estado !== 'finalizado'"
+									:to="{ name: 'NuevoIncidente', params: { id: route.params.id } }"
+									class="btn btn-sm btn-outline-danger"
+								>
+									<i class="bi bi-plus-lg"></i> Registrar incidente
+								</router-link>
+							</div>
+							<div v-if="incidentes.length === 0" class="text-muted small mt-3">
+								<i class="bi bi-inbox"></i> Sin incidentes registrados.
+							</div>
+							<div v-else class="list-group mt-3">
+								<button
+									v-for="inc in incidentes"
+									:key="inc.id"
+									class="list-group-item list-group-item-action text-start"
+									@click="abrirDetalleIncidente(inc)"
+								>
+									<div class="fw-semibold">{{ inc.asunto }}</div>
+									<small class="text-muted">
+										{{ capitalizeFirst(inc.tipo_evento) }} · {{ fechaHoraIncidente(inc.fecha, inc.hora) }}
+										<template v-if="inc.detalle?.gravedad"> · Gravedad: {{ capitalizeFirst(inc.detalle.gravedad) }}</template>
+									</small>
+								</button>
+							</div>
+						</div>
+					</div>
 				</div>
 		
 	</div>
@@ -318,12 +388,116 @@
 			</div>
 		</div>
 	</div>
+
+	<div class="modal fade" id="modalAgencia" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+		<div class="modal-dialog modal-sm modal-dialog-scrollable">
+			<div class="modal-content">
+				<div class="modal-header">
+					<h5 class="modal-title">Agregar agencia</h5>
+					<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+				</div>
+				<div class="modal-body">
+					<div class="mb-3">
+						<label class="form-label small">Buscar agencia</label>
+						<input type="text" class="form-control form-control-sm" v-model="agenciaSearch" @input="buscarAgenciasDebounce" placeholder="RUC o razón social">
+					</div>
+					<div v-if="agencias.length === 0" class="text-muted text-center py-3">
+						<small>No se encontraron agencias</small>
+					</div>
+					<div v-else class="list-group">
+						<button
+							v-for="a in agencias"
+							:key="a.id"
+							class="list-group-item list-group-item-action text-start"
+							@click="asignarAgencia(a)"
+						>
+							<div class="fw-semibold">{{ a.razon_social || a.contacto || '-' }}</div>
+							<small class="text-muted">RUC: {{ a.ruc || '-' }} · Contacto: {{ a.contacto || '-' }} · Cel: {{ a.celular || '-' }}</small>
+						</button>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<div class="offcanvas offcanvas-end" tabindex="-1" id="offcanvasIncidente" aria-labelledby="offcanvasIncidenteLabel">
+		<div class="offcanvas-header">
+			<h5 class="offcanvas-title" id="offcanvasIncidenteLabel">Reporte de incidente</h5>
+			<button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+		</div>
+		<div class="offcanvas-body" v-if="incidenteSeleccionado">
+			<div class="mb-3">
+				<div class="incidente-label">Asunto</div>
+				<div class="fw-semibold">{{ incidenteSeleccionado.asunto }}</div>
+			</div>
+			<div class="mb-3">
+				<span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle">{{ capitalizeFirst(incidenteSeleccionado.tipo_evento) }}</span>
+				<span v-if="incidenteSeleccionado.detalle?.gravedad" class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle ms-1">
+					Gravedad: {{ capitalizeFirst(incidenteSeleccionado.detalle.gravedad) }}
+				</span>
+			</div>
+			<div class="small">
+				<div class="incidente-item">
+					<span class="incidente-label">Fecha y hora</span>
+					<span class="text-end">{{ fechaHoraIncidente(incidenteSeleccionado.fecha, incidenteSeleccionado.hora) }}</span>
+				</div>
+				<div class="incidente-item">
+					<span class="incidente-label">Lugar</span>
+					<span class="text-end">{{ incidenteSeleccionado.lugar || '-' }}</span>
+				</div>
+				<div class="incidente-item">
+					<span class="incidente-label">Proveedor involucrado</span>
+					<span class="text-end">{{ incidenteSeleccionado.proveedor_involucrado || '-' }}</span>
+				</div>
+				<div class="incidente-item">
+					<span class="incidente-label">Registrado por</span>
+					<span class="text-end">{{ incidenteSeleccionado.usuario?.nombre || '-' }}</span>
+				</div>
+				<div class="incidente-item">
+					<span class="incidente-label">Atención médica</span>
+					<span class="text-end">{{ incidenteSeleccionado.detalle?.atencion_medica ? 'Sí' : 'No' }}</span>
+				</div>
+				<div class="incidente-item">
+					<span class="incidente-label">Involucró autoridades</span>
+					<span class="text-end">{{ incidenteSeleccionado.detalle?.involucro_autoridades ? 'Sí' : 'No' }}</span>
+				</div>
+				<div class="incidente-item" v-if="incidenteSeleccionado.detalle?.involucro_autoridades">
+					<span class="incidente-label">Autoridad</span>
+					<span class="text-end">{{ incidenteSeleccionado.detalle?.que_autoridad || '-' }}</span>
+				</div>
+				<div class="incidente-item">
+					<span class="incidente-label">N° de Acta/Registro</span>
+					<span class="text-end">{{ incidenteSeleccionado.detalle?.acta || '-' }}</span>
+				</div>
+				<div class="incidente-item">
+					<span class="incidente-label">Detalles</span>
+					<span class="text-end">{{ incidenteSeleccionado.observaciones || '-' }}</span>
+				</div>
+				<div class="incidente-item">
+					<span class="incidente-label">Desembolso</span>
+					<span class="text-end">S/ {{ formatNum(incidenteSeleccionado.detalle?.desembolso) }}</span>
+				</div>
+				<div class="incidente-item">
+					<span class="incidente-label">Motivo del desembolso</span>
+					<span class="text-end">{{ incidenteSeleccionado.detalle?.motivo_desembolso || '-' }}</span>
+				</div>
+			</div>
+			<div v-if="incidenteSeleccionado.detalle?.fotos?.length" class="mt-3">
+				<div class="incidente-label mb-2">Fotos</div>
+				<div class="d-flex flex-wrap gap-2">
+					<a v-for="foto in incidenteSeleccionado.detalle.fotos" :key="foto" :href="urlFoto(foto)" target="_blank" rel="noopener">
+						<img :src="urlFoto(foto)" alt="Foto del incidente" class="rounded border" style="width: 110px; height: 110px; object-fit: cover;">
+					</a>
+				</div>
+			</div>
+		</div>
+	</div>
 </template>
 
 <script setup>
 import { ref, computed, onMounted } from 'vue';
 import { useRoute } from 'vue-router';
-import { Modal } from 'bootstrap';
+import { Modal, Offcanvas } from 'bootstrap';
 import api from '@/services/axios';
 
 const formatVehiculo = (v) => {
@@ -338,14 +512,57 @@ import Swal from 'sweetalert2';
 const route = useRoute();
 const logistica = ref(null);
 const cargando = ref(true);
-const { convertirHora, encodeForUrl, capitalize } = useFormat();
+const { convertirHora, fechaLatamSimple, encodeForUrl, capitalize, capitalizeFirst } = useFormat();
+
+const incidentes = ref([]);
+const incidenteSeleccionado = ref(null);
+let offcanvasIncidenteInstance = null;
+
+const baseArchivos = import.meta.env.MODE === 'production'
+	? 'https://apipanel.grupoeuroandino.com'
+	: 'http://127.0.0.1:8000';
+
+const urlFoto = (path) => {
+	if (!path) return '';
+	if (path.startsWith('http')) return path;
+	return `${baseArchivos}/${path}`;
+};
+
+const horaIncidente = (hora) => (hora ? String(hora).slice(0, 5) : '');
+
+const fechaHoraIncidente = (fecha, hora) => {
+	const fechaTexto = fecha ? fechaLatamSimple(fecha) : '-';
+	const horaTexto = convertirHora(hora) || horaIncidente(hora);
+	return `${fechaTexto} ${horaTexto}`.trim();
+};
+
+const cargarIncidentes = async () => {
+	try {
+		const res = await api.get(`/logistica/${route.params.id}/incidentes`);
+		incidentes.value = res.data;
+	} catch (err) {
+		console.error('Error al cargar incidentes:', err);
+		incidentes.value = [];
+	}
+};
+
+const abrirDetalleIncidente = (incidente) => {
+	incidenteSeleccionado.value = incidente;
+	if (!offcanvasIncidenteInstance) {
+		offcanvasIncidenteInstance = new Offcanvas(document.getElementById('offcanvasIncidente'));
+	}
+	offcanvasIncidenteInstance.show();
+};
 
 const guiaSearch = ref('');
 const guias = ref([]);
 const vehiculoSearch = ref('');
 const vehiculos = ref([]);
+const agenciaSearch = ref('');
+const agencias = ref([]);
 let modalGuiaInstance = null;
 let modalVehiculoInstance = null;
+let modalAgenciaInstance = null;
 let debounceTimer = null;
 
 const abrirModalGuia = () => {
@@ -368,6 +585,16 @@ const abrirModalVehiculo = () => {
 	buscarVehiculos();
 };
 
+const abrirModalAgencia = () => {
+	agenciaSearch.value = '';
+	agencias.value = [];
+	if (!modalAgenciaInstance) {
+		modalAgenciaInstance = new Modal(document.getElementById('modalAgencia'));
+	}
+	modalAgenciaInstance.show();
+	buscarAgencias();
+};
+
 const buscarGuiasDebounce = () => {
 	clearTimeout(debounceTimer);
 	debounceTimer = setTimeout(buscarGuias, 300);
@@ -376,6 +603,11 @@ const buscarGuiasDebounce = () => {
 const buscarVehiculosDebounce = () => {
 	clearTimeout(debounceTimer);
 	debounceTimer = setTimeout(buscarVehiculos, 300);
+};
+
+const buscarAgenciasDebounce = () => {
+	clearTimeout(debounceTimer);
+	debounceTimer = setTimeout(buscarAgencias, 300);
 };
 
 const buscarGuias = async () => {
@@ -397,6 +629,17 @@ const buscarVehiculos = async () => {
 		vehiculos.value = res.data;
 	} catch (err) {
 		console.error('Error al buscar vehículos:', err);
+	}
+};
+
+const buscarAgencias = async () => {
+	try {
+		const params = { categoria: 'agencia' };
+		if (agenciaSearch.value.trim()) params.buscar = agenciaSearch.value.trim();
+		const res = await api.get('/proveedores', { params });
+		agencias.value = res.data;
+	} catch (err) {
+		console.error('Error al buscar agencias:', err);
 	}
 };
 
@@ -435,6 +678,25 @@ const quitarVehiculo = async () => {
 		await cargarLogistica();
 	} catch (err) {
 		console.error('Error al quitar vehículo:', err);
+	}
+};
+
+const asignarAgencia = async (agencia) => {
+	try {
+		await api.put(`/logistica/${route.params.id}`, { agencia_id: agencia.id });
+		await cargarLogistica();
+		modalAgenciaInstance?.hide();
+	} catch (err) {
+		console.error('Error al asignar agencia:', err);
+	}
+};
+
+const quitarAgencia = async () => {
+	try {
+		await api.put(`/logistica/${route.params.id}`, { agencia_id: null });
+		await cargarLogistica();
+	} catch (err) {
+		console.error('Error al quitar agencia:', err);
 	}
 };
 
@@ -499,9 +761,12 @@ const comisionDe = (entidad, tipo) => {
 
 const comisionGuia = computed(() => comisionDe(logistica.value?.guia, 'App\\Models\\Guia'));
 const comisionVehiculo = computed(() => comisionDe(logistica.value?.vehiculo, 'App\\Models\\Vehiculo'));
+const comisionAgencia = computed(() => comisionDe(logistica.value?.agencia, 'App\\Models\\Proveedor'));
 
 const iniciarEdicionComision = (tipo) => {
-	const comision = tipo === 'guia' ? comisionGuia.value : comisionVehiculo.value;
+	const comision = tipo === 'guia'
+		? comisionGuia.value
+		: tipo === 'agencia' ? comisionAgencia.value : comisionVehiculo.value;
 	comisionEditMonto.value = Number(comision?.monto ?? 0);
 	editandoComisionTipo.value = tipo;
 };
@@ -755,6 +1020,7 @@ const cargarLogistica = async () => {
 onMounted(async () => {
 	try {
 		await cargarLogistica();
+		await cargarIncidentes();
 	} catch (err) {
 		console.error('Error al cargar logística:', err);
 	} finally {
@@ -766,5 +1032,24 @@ onMounted(async () => {
 <style scoped>
 .nowrap-cell {
 	white-space: nowrap;
+}
+
+.incidente-label {
+	color: #6c757d;
+	font-weight: 600;
+	font-size: 0.82rem;
+}
+
+.incidente-item {
+	display: flex;
+	justify-content: space-between;
+	align-items: flex-start;
+	gap: 1rem;
+	padding: 0.35rem 0;
+	border-bottom: 1px solid #f1f3f5;
+}
+
+.incidente-item:last-child {
+	border-bottom: 0;
 }
 </style>

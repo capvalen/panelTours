@@ -342,20 +342,7 @@
 									<tbody>
 										<tr v-for="(item, index) in cotizacion.items" :key="item.id">
 											<td class="text-center text-muted">{{ index + 1 }}</td>
-											<td>
-												{{ getIcono(item.tipo) }} {{ capitalize(item.tipo) }}
-												<button
-													v-if="item.tipo === 'hospedaje'"
-													class="btn btn-sm btn-link text-primary p-0 ms-1 align-baseline"
-													@click="abrirOffcanvasHospedaje(item)"
-													title="Asociar hospedaje"
-												>
-													<i class="bi bi-box-arrow-in-right"></i>
-												</button>
-												<span v-if="asignacionesHospedaje[item.id]" class="badge bg-success-subtle text-success-emphasis border border-success-subtle ms-1 fw-normal">
-													<i class="bi bi-building"></i> {{ asignacionesHospedaje[item.id].hospedaje }}
-												</span>
-											</td>
+											<td>{{ getIcono(item.tipo) }} {{ capitalize(item.tipo) }}</td>
 											<td>{{ item.descripcion || '-' }}</td>
 											<td>{{ item.destino || '-' }}</td>
 											<td class="text-end">S/ {{ formatPrecio(item.precio_adulto) }}</td>
@@ -487,12 +474,6 @@
 		</div>
 	</div>
 
-	<!-- Offcanvas Asociar hospedaje -->
-	<OffcanvasAsociarHospedaje
-		ref="offcanvasHospedajeRef"
-		:departamento-id="cotizacion?.departamento_id ?? cotizacion?.departamento?.id"
-		@seleccionado="alSeleccionarHospedaje"
-	/>
 </template>
 
 <script setup>
@@ -506,7 +487,6 @@ import { normalizarCelular, celularParaEditar, esCelularValido } from '@/composa
 import { normalizarCorreo, esCorreoValido } from '@/composables/correo';
 import Swal from 'sweetalert2';
 import { Modal } from 'bootstrap';
-import OffcanvasAsociarHospedaje from '@/components/OffcanvasAsociarHospedaje.vue';
 
 const props = defineProps({
 	id: [String, Number],
@@ -929,19 +909,6 @@ const eliminarNoIncluye = (index) => {
 	guardarArrays('no_incluye', arr);
 };
 
-// ── Asociar hospedaje (offcanvas derecho) ──
-// Solo visualización: la selección no se registra aún en la base de datos.
-const offcanvasHospedajeRef = ref(null);
-const asignacionesHospedaje = ref({});
-
-const abrirOffcanvasHospedaje = (item) => {
-	offcanvasHospedajeRef.value?.abrir(item);
-};
-
-const alSeleccionarHospedaje = ({ item, hospedaje }) => {
-	asignacionesHospedaje.value[item.id] = hospedaje;
-};
-
 // ── Acciones ──
 
 const convertirReserva = async () => {
@@ -982,6 +949,8 @@ const convertirReserva = async () => {
 			icon: 'success',
 			title: 'Cotización convertida',
 			confirmButtonText: 'Aceptar',
+			timer: 3000,
+			timerProgressBar: true,
 		});
 
 		router.push(`/venta/detalle/${data.venta_id}`);

@@ -96,7 +96,7 @@ const nuevoItem = {
 	},
 	'hospedaje':{
 		tipo: 'hospedaje',
-		tipo_habitacion: 'simple',
+		tipo_habitacion: 'Sin asignar',
 		get fecha_ingreso() { return venta.fecha || 1 },
 		fecha_salida: null,
 		hora_ingreso: null,

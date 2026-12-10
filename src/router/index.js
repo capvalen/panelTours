@@ -185,6 +185,12 @@ const router = createRouter({
 					props: true
 				},
 				{
+					path: '/venta/:id/nuevo_reclamo',
+					name: 'NuevoReclamo',
+					component: () => import('../views/Ventas/NuevoReclamoView.vue'),
+					props: true
+				},
+				{
 					path: '/venta/nueva',
 					name: 'nuevaVenta',
 					component: () => import('../views/Ventas/NuevaVenta.vue'),
@@ -236,6 +242,12 @@ const router = createRouter({
 					path: '/logistica/:id',
 					name: 'LogisticaDetalle',
 					component: () => import('../views/Logistica/LogisticaDetalleView.vue'),
+					props: true,
+				},
+				{
+					path: '/logistica/:id/nuevo_incidente',
+					name: 'NuevoIncidente',
+					component: () => import('../views/Logistica/NuevoIncidenteView.vue'),
 					props: true,
 				},
 				{

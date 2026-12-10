@@ -66,10 +66,8 @@ onMounted(() => {
 							<select id="sltCategoria" class="form-select" v-model="categoriaId">
 								<option value="">Todos los tipos</option>
 								<option value="agencia">Agencia</option>
-								<option value="alojamiento">Alojamiento</option>
 								<option value="local">Local</option>
 								<option value="restaurant">Restaurant</option>
-								<option value="transporte">Transporte</option>
 								<option value="vendedor">Vendedor</option>
 							</select>
 						</div>

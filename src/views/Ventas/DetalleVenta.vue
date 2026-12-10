@@ -558,6 +558,45 @@
 						</button>
 					</div>
 				</div>
+
+				<!-- Reclamos -->
+				<div class="col-12 mb-4">
+					<div class="card">
+						<div class="card-body">
+							<div class="d-flex justify-content-between align-items-center">
+								<div>
+									<h6 class="fw-bold mb-0 text-danger"><i class="bi bi-exclamation-octagon"></i> Reclamos</h6>
+									<p class="text-muted small mb-0">¿Existe algún reclamo? Regístralo aquí.</p>
+								</div>
+								<router-link
+									:to="{ name: 'NuevoReclamo', params: { id: route.params.id } }"
+									class="btn btn-sm btn-outline-danger"
+								>
+									<i class="bi bi-plus-lg"></i> Nuevo reclamo
+								</router-link>
+							</div>
+							<div v-if="reclamos.length === 0" class="text-muted small mt-3">
+								<i class="bi bi-inbox"></i> Sin reclamos registrados.
+							</div>
+							<div v-else class="list-group mt-3">
+								<button
+									v-for="r in reclamos"
+									:key="r.id"
+									class="list-group-item list-group-item-action text-start"
+									@click="abrirDetalleReclamo(r)"
+								>
+									<div class="d-flex justify-content-between align-items-center gap-2">
+										<div class="fw-semibold">{{ r.descripcion_reclamo || ('Reclamo #' + r.id) }}</div>
+										<span class="badge" :class="claseEstadoReclamo(r.estado)">{{ r.estado }}</span>
+									</div>
+									<small class="text-muted">
+										{{ r.clasificacion }} · {{ formatFechaHora(r.fecha_hora_recepcion) }} · Prioridad: {{ r.prioridad }}
+									</small>
+								</button>
+							</div>
+						</div>
+					</div>
+				</div>
 			</div>
 		</template>
 	</div>
@@ -956,11 +995,209 @@
 	<OffcanvasAsociarHospedaje
 		ref="offcanvasHospedajeRef"
 		:departamento-id="venta?.departamento_id ?? venta?.departamento?.id"
+		:persistir="true"
 		@seleccionado="alSeleccionarHospedaje"
 	/>
+
+	<!-- Offcanvas Detalle Reclamo -->
+	<div class="offcanvas offcanvas-end" tabindex="-1" id="offcanvasReclamo" aria-labelledby="offcanvasReclamoLabel" style="--bs-offcanvas-width: 560px;">
+		<div class="offcanvas-header">
+			<h5 class="offcanvas-title" id="offcanvasReclamoLabel">Reclamo</h5>
+			<button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+		</div>
+		<div class="offcanvas-body" v-if="reclamoSeleccionado">
+			<div class="mb-3">
+				<div class="reclamo-label">Descripción</div>
+				<div class="fw-semibold">{{ reclamoSeleccionado.descripcion_reclamo || '-' }}</div>
+			</div>
+
+			<div class="small">
+				<div class="reclamo-item"><span class="reclamo-label">Fecha y hora de recepción</span><span class="text-end">{{ formatFechaHora(reclamoSeleccionado.fecha_hora_recepcion) }}</span></div>
+				<div class="reclamo-item"><span class="reclamo-label">Fecha límite</span><span class="text-end">{{ fechaLatamSimple(reclamoSeleccionado.fecha_limite) }}</span></div>
+				<div class="reclamo-item"><span class="reclamo-label">Canal de recepción</span><span class="text-end">{{ reclamoSeleccionado.canal_recepcion }}</span></div>
+				<div class="reclamo-item"><span class="reclamo-label">Origen</span><span class="text-end">{{ reclamoSeleccionado.origen }}</span></div>
+				<template v-if="reclamoSeleccionado.es_titular">
+					<div class="reclamo-item"><span class="reclamo-label">Reclamante (titular)</span><span class="text-end">{{ titularVenta?.nombre || '-' }}</span></div>
+					<div class="reclamo-item"><span class="reclamo-label">Documento</span><span class="text-end">{{ titularVenta?.dni || '-' }}</span></div>
+					<div class="reclamo-item"><span class="reclamo-label">Teléfono</span><span class="text-end">{{ titularVenta?.celular || '-' }}</span></div>
+				</template>
+				<template v-else>
+					<div class="reclamo-item"><span class="reclamo-label">Reclamante</span><span class="text-end">{{ reclamoSeleccionado.nombre_completo || '-' }}</span></div>
+					<div class="reclamo-item"><span class="reclamo-label">Documento</span><span class="text-end">{{ reclamoSeleccionado.tipo_documento }} {{ reclamoSeleccionado.numero_documento || '' }}</span></div>
+					<div class="reclamo-item"><span class="reclamo-label">Email</span><span class="text-end">{{ reclamoSeleccionado.email || '-' }}</span></div>
+					<div class="reclamo-item"><span class="reclamo-label">Teléfono</span><span class="text-end">{{ reclamoSeleccionado.telefono || '-' }}</span></div>
+					<div class="reclamo-item"><span class="reclamo-label">Dirección</span><span class="text-end">{{ reclamoSeleccionado.direccion || '-' }}</span></div>
+				</template>
+				<div class="reclamo-item"><span class="reclamo-label">Involucrados</span><span class="text-end">{{ reclamoSeleccionado.involucrados || '-' }}</span></div>
+				<div class="reclamo-item"><span class="reclamo-label">Clasificación</span><span class="text-end">{{ reclamoSeleccionado.clasificacion }}</span></div>
+				<div class="reclamo-item"><span class="reclamo-label">Prioridad</span><span class="text-end">{{ reclamoSeleccionado.prioridad }}</span></div>
+				<div class="reclamo-item"><span class="reclamo-label">Monto reclamado</span><span class="text-end">{{ formatMoneda(reclamoSeleccionado.monto_reclamado) }}</span></div>
+				<div class="reclamo-item"><span class="reclamo-label">Detalle del reclamo</span><span class="text-end">{{ reclamoSeleccionado.detalle_reclamo || '-' }}</span></div>
+				<div class="reclamo-item"><span class="reclamo-label">Pedido concreto</span><span class="text-end">{{ reclamoSeleccionado.pedido_concreto || '-' }}</span></div>
+				<div class="reclamo-item"><span class="reclamo-label">Registrado por</span><span class="text-end">{{ reclamoSeleccionado.registrado_por?.nombre || '-' }}</span></div>
+				<div class="reclamo-item"><span class="reclamo-label">Fecha de cierre</span><span class="text-end">{{ reclamoSeleccionado.fecha_cierre ? formatFechaHora(reclamoSeleccionado.fecha_cierre) : '-' }}</span></div>
+			</div>
+
+			<div v-if="reclamoSeleccionado.adjuntos?.length" class="mt-3">
+				<div class="reclamo-label mb-1">Adjuntos</div>
+				<div class="d-flex flex-wrap gap-2">
+					<a v-for="(adj, i) in reclamoSeleccionado.adjuntos" :key="adj" :href="urlAdjunto(adj)" target="_blank" rel="noopener" class="badge bg-light text-dark border"><i class="bi" :class="iconoAdjunto(adj)"></i> Archivo {{ i + 1 }}</a>
+				</div>
+			</div>
+
+			<hr>
+			<h6 class="fw-bold">Bitácora</h6>
+			<div class="mb-2" v-if="!mostrandoNuevaGestion">
+				<button class="btn btn-sm btn-success" @click="mostrandoNuevaGestion = true">
+					<i class="bi bi-plus-lg"></i> Nueva gestión
+				</button>
+			</div>
+
+			<div v-if="mostrandoNuevaGestion" class="border rounded p-2 small mb-3">
+				<div class="fw-semibold mb-2">Nueva gestión</div>
+				<div class="row g-2">
+					<div class="col-6">
+						<label class="form-label small">Fecha y hora de acción</label>
+						<input type="datetime-local" class="form-control form-control-sm" v-model="bitacoraForm.fecha_hora_accion">
+					</div>
+					<div class="col-6">
+						<label class="form-label small">Tipo de acción</label>
+						<select class="form-select form-select-sm" v-model="bitacoraForm.tipo_accion">
+							<option v-for="t in tiposAccion" :key="t" :value="t">{{ t }}</option>
+						</select>
+					</div>
+					<div class="col-12">
+						<label class="form-label small">Descripción de la gestión</label>
+						<textarea class="form-control form-control-sm" rows="2" v-model="bitacoraForm.descripcion"></textarea>
+					</div>
+					<div class="col-6">
+						<label class="form-label small">Próxima acción pendiente</label>
+						<input type="text" class="form-control form-control-sm" v-model="bitacoraForm.proxima_accion">
+					</div>
+					<div class="col-6">
+						<label class="form-label small">Fecha próxima acción</label>
+						<input type="date" class="form-control form-control-sm" v-model="bitacoraForm.proxima_accion_fecha">
+					</div>
+					<div class="col-12">
+						<label class="form-label small">Adjuntar archivos</label>
+						<input type="file" class="form-control form-control-sm" multiple @change="subirAdjuntosBitacora" :disabled="subiendoBitacora">
+						<small v-if="subiendoBitacora" class="text-muted">Subiendo...</small>
+						<div v-if="bitacoraForm.adjuntos.length" class="d-flex flex-wrap gap-1 mt-2">
+							<span v-for="(adj, i) in bitacoraForm.adjuntos" :key="adj" class="badge bg-light text-dark border">
+								<i class="bi" :class="iconoAdjunto(adj)"></i>
+								<a :href="urlAdjunto(adj)" target="_blank" rel="noopener" class="text-decoration-none ms-1">Archivo {{ i + 1 }}</a>
+								<button type="button" class="btn btn-sm btn-link text-danger p-0 ms-1" @click="quitarAdjuntoBitacora(i)"><i class="bi bi-x"></i></button>
+							</span>
+						</div>
+					</div>
+					<div class="col-12 d-flex justify-content-end gap-2">
+						<button class="btn btn-sm btn-outline-secondary" @click="cancelarNuevaGestion">Cancelar</button>
+						<button class="btn btn-sm btn-success" :disabled="guardandoBitacora" @click="guardarBitacora">
+							<span v-if="guardandoBitacora" class="spinner-border spinner-border-sm me-1" role="status"></span>
+							<i v-else class="bi bi-plus-lg"></i> Agregar a bitácora
+						</button>
+					</div>
+				</div>
+			</div>
+
+			<div v-if="reclamoSeleccionado.bitacora?.length" class="mb-3">
+				<div v-for="b in reclamoSeleccionado.bitacora" :key="b.id" class="border rounded p-2 mb-2 small">
+					<div class="d-flex justify-content-between">
+						<span class="fw-semibold">{{ b.tipo_accion }}</span>
+						<span class="text-muted">{{ formatFechaHora(b.fecha_hora_accion) }}</span>
+					</div>
+					<div class="mt-1">{{ b.descripcion }}</div>
+					<div class="text-muted">Responsable: {{ b.usuario?.nombre || '-' }}</div>
+					<div v-if="b.proxima_accion" class="text-muted">
+						Próxima acción: {{ b.proxima_accion }}<template v-if="b.proxima_accion_fecha"> ({{ fechaLatamSimple(b.proxima_accion_fecha) }})</template>
+					</div>
+					<div v-if="b.adjuntos?.length" class="mt-1 d-flex flex-wrap gap-1">
+						<a v-for="(adj, i) in b.adjuntos" :key="adj" :href="urlAdjunto(adj)" target="_blank" rel="noopener" class="badge bg-light text-dark border"><i class="bi" :class="iconoAdjunto(adj)"></i> Archivo {{ i + 1 }}</a>
+					</div>
+				</div>
+			</div>
+			<div v-else class="text-muted small mb-3">Sin gestiones registradas.</div>
+
+			<hr>
+			<h6 class="fw-bold">Gestión y estado</h6>
+			<template v-if="!editandoGestion">
+				<div class="small">
+					<div class="reclamo-item"><span class="reclamo-label">Estado</span><span class="text-end">{{ reclamoSeleccionado.estado }}</span></div>
+					<div class="reclamo-item"><span class="reclamo-label">Funcionario asignado</span><span class="text-end">{{ reclamoSeleccionado.funcionario_asignado || '-' }}</span></div>
+					<div class="reclamo-item"><span class="reclamo-label">Observaciones internas</span><span class="text-end">{{ reclamoSeleccionado.observaciones_internas || '-' }}</span></div>
+					<div class="reclamo-item"><span class="reclamo-label">Fecha de cierre</span><span class="text-end">{{ reclamoSeleccionado.fecha_cierre ? formatFechaHora(reclamoSeleccionado.fecha_cierre) : '-' }}</span></div>
+				</div>
+				<div class="text-end mt-2">
+					<button class="btn btn-sm btn-outline-primary" @click="editandoGestion = true">
+						<i class="bi bi-pencil"></i> Actualizar campos
+					</button>
+				</div>
+			</template>
+			<template v-else>
+				<div class="row g-2 small">
+					<div class="col-6">
+						<label class="form-label small">Estado</label>
+						<select class="form-select form-select-sm" v-model="gestion.estado">
+							<option v-for="e in estadosReclamo" :key="e" :value="e">{{ e }}</option>
+						</select>
+					</div>
+					<div class="col-6">
+						<label class="form-label small">Funcionario asignado</label>
+						<input type="text" class="form-control form-control-sm" v-model="gestion.funcionario_asignado" @blur="gestion.funcionario_asignado = capitalizeFirst(gestion.funcionario_asignado.trim())">
+					</div>
+					<div class="col-12">
+						<label class="form-label small">Observaciones internas</label>
+						<textarea class="form-control form-control-sm" rows="2" v-model="gestion.observaciones_internas"></textarea>
+					</div>
+					<div class="col-6">
+						<label class="form-label small">Fecha de cierre</label>
+						<input type="datetime-local" class="form-control form-control-sm" v-model="gestion.fecha_cierre">
+					</div>
+					<div class="col-12">
+						<label class="form-label small">Adjuntar archivos</label>
+						<input type="file" class="form-control form-control-sm" multiple @change="subirAdjuntosGestion" :disabled="subiendoGestion">
+						<small v-if="subiendoGestion" class="text-muted">Subiendo...</small>
+						<div v-if="gestion.adjuntos.length" class="d-flex flex-wrap gap-1 mt-2">
+							<span v-for="(adj, i) in gestion.adjuntos" :key="adj" class="badge bg-light text-dark border">
+								<i class="bi" :class="iconoAdjunto(adj)"></i>
+								<a :href="urlAdjunto(adj)" target="_blank" rel="noopener" class="text-decoration-none ms-1">Archivo {{ i + 1 }}</a>
+								<button type="button" class="btn btn-sm btn-link text-danger p-0 ms-1" @click="quitarAdjuntoGestion(i)"><i class="bi bi-x"></i></button>
+							</span>
+						</div>
+					</div>
+					<div class="col-12 d-flex justify-content-end gap-2">
+						<button class="btn btn-sm btn-outline-secondary" @click="cancelarEdicionGestion">Cancelar</button>
+						<button class="btn btn-sm btn-primary" :disabled="guardandoGestion" @click="guardarGestion">
+							<span v-if="guardandoGestion" class="spinner-border spinner-border-sm me-1" role="status"></span>
+							<i v-else class="bi bi-save"></i> Guardar gestión
+						</button>
+					</div>
+				</div>
+			</template>
+		</div>
+	</div>
 </template>
 
 <style scoped>
+.reclamo-label {
+	color: #6c757d;
+	font-weight: 600;
+	font-size: 0.82rem;
+}
+
+.reclamo-item {
+	display: flex;
+	justify-content: space-between;
+	align-items: flex-start;
+	gap: 1rem;
+	padding: 0.35rem 0;
+	border-bottom: 1px solid #f1f3f5;
+}
+
+.reclamo-item:last-child {
+	border-bottom: 0;
+}
+
 /* ── Lista y vista previa de mensajes WhatsApp ── */
 .temporada-option {
 	border: 2px solid #e9ecef !important;
@@ -1063,7 +1300,7 @@ import { useProveedoresStore } from '@/stores/proveedorStore';
 import { useConfiguracionStore } from '@/stores/configuracionStore';
 import { useFormat } from '@/composables/formatos';
 import Swal from 'sweetalert2';
-import { Modal } from 'bootstrap';
+import { Modal, Offcanvas } from 'bootstrap';
 import OffcanvasAsociarHospedaje from '@/components/OffcanvasAsociarHospedaje.vue';
 
 const route = useRoute();
@@ -1076,12 +1313,11 @@ const cajaStore = useCajaStore();
 const clienteStore = useClienteStore();
 const proveedorStore = useProveedoresStore();
 const configStore = useConfiguracionStore();
-const { encodeForUrl, formatMoneda, fechaLatamSimple, capitalize } = useFormat();
+const { encodeForUrl, formatMoneda, fechaLatamSimple, formatDate, capitalize, capitalizeFirst } = useFormat();
 
 const venta = ref(null);
 
 // ── Asociar hospedaje (offcanvas derecho) ──
-// Solo visualización: la selección no se registra aún en la base de datos.
 const offcanvasHospedajeRef = ref(null);
 const asignacionesHospedaje = ref({});
 
@@ -1089,8 +1325,20 @@ const abrirOffcanvasHospedaje = (item) => {
 	offcanvasHospedajeRef.value?.abrir(item);
 };
 
-const alSeleccionarHospedaje = ({ item, hospedaje }) => {
-	asignacionesHospedaje.value[item.id] = hospedaje;
+const cargarAsignacionesHospedaje = () => {
+	const mapa = {};
+	for (const item of venta.value?.items || []) {
+		if (item.tipo === 'hospedaje' && item.detalle?.hospedaje) {
+			mapa[item.id] = item.detalle.hospedaje;
+		}
+	}
+	asignacionesHospedaje.value = mapa;
+};
+
+const alSeleccionarHospedaje = ({ item, hospedaje, registro }) => {
+	if (!item?.id) return;
+	if (registro) item.detalle = registro;
+	if (hospedaje) asignacionesHospedaje.value[item.id] = hospedaje;
 };
 const cargando = ref(true);
 const error = ref('');
@@ -1525,6 +1773,231 @@ const cargarPersonas = async () => {
 		});
 	} catch (err) {
 		console.error('Error al cargar personas:', err);
+	}
+};
+
+// ── Reclamos ─────────────────────────────────────────────────
+const reclamos = ref([]);
+const reclamoSeleccionado = ref(null);
+let offcanvasReclamoInstance = null;
+
+const estadosReclamo = ['Recibido', 'En análisis', 'En negociación', 'Resuelto', 'Cerrado sin solución', 'Derivado legal'];
+const tiposAccion = ['Llamada', 'Email', 'Reunión', 'Negociación', 'Compensación otorgada'];
+
+const titularVenta = computed(() => personas.value.find((p) => p.es_titular) || null);
+
+const gestion = ref({ estado: 'Recibido', funcionario_asignado: '', observaciones_internas: '', fecha_cierre: '', adjuntos: [] });
+const bitacoraForm = ref({ fecha_hora_accion: '', tipo_accion: 'Llamada', descripcion: '', proxima_accion: '', proxima_accion_fecha: '', adjuntos: [] });
+const guardandoGestion = ref(false);
+const guardandoBitacora = ref(false);
+const subiendoGestion = ref(false);
+const subiendoBitacora = ref(false);
+const editandoGestion = ref(false);
+const mostrandoNuevaGestion = ref(false);
+
+const baseArchivos = import.meta.env.MODE === 'production'
+	? 'https://apipanel.grupoeuroandino.com'
+	: 'http://127.0.0.1:8000';
+
+const urlAdjunto = (path) => {
+	if (!path) return '';
+	if (path.startsWith('http')) return path;
+	return `${baseArchivos}/${path}`;
+};
+
+const LIMITE_MB = 5;
+
+const excedeLimite = (archivos) => archivos.some((a) => a.size > LIMITE_MB * 1024 * 1024);
+
+const iconoAdjunto = (path) => {
+	const ext = (path || '').split('.').pop().toLowerCase();
+	if (ext === 'pdf') return 'bi-file-earmark-pdf';
+	if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'svg'].includes(ext)) return 'bi-file-earmark-image';
+	if (['zip', 'rar', '7z', 'tar', 'gz'].includes(ext)) return 'bi-file-earmark-zip';
+	return 'bi-file-earmark';
+};
+
+const quitarAdjuntoGestion = (index) => {
+	gestion.value.adjuntos.splice(index, 1);
+};
+
+const quitarAdjuntoBitacora = (index) => {
+	bitacoraForm.value.adjuntos.splice(index, 1);
+};
+
+const ahoraLocal = () => {
+	const d = new Date();
+	const off = d.getTimezoneOffset();
+	return new Date(d.getTime() - off * 60000).toISOString().slice(0, 16);
+};
+
+const formatFechaHora = (valor) => (valor ? formatDate(valor, 'DD/MM/YYYY hh:mm a') : '-');
+
+const claseEstadoReclamo = (estado) => {
+	const map = {
+		'Recibido': 'bg-secondary',
+		'En análisis': 'bg-info text-dark',
+		'En negociación': 'bg-warning text-dark',
+		'Resuelto': 'bg-success',
+		'Cerrado sin solución': 'bg-dark',
+		'Derivado legal': 'bg-danger',
+	};
+	return map[estado] || 'bg-secondary';
+};
+
+const cargarReclamos = async () => {
+	try {
+		const res = await api.get(`/ventas/${route.params.id}/reclamos`);
+		reclamos.value = res.data;
+	} catch (err) {
+		console.error('Error al cargar reclamos:', err);
+		reclamos.value = [];
+	}
+};
+
+const cargarGestionDesdeReclamo = () => {
+	const r = reclamoSeleccionado.value;
+	gestion.value = {
+		estado: r?.estado || 'Recibido',
+		funcionario_asignado: r?.funcionario_asignado || '',
+		observaciones_internas: r?.observaciones_internas || '',
+		fecha_cierre: r?.fecha_cierre ? String(r.fecha_cierre).slice(0, 16) : '',
+		adjuntos: [...(r?.adjuntos || [])],
+	};
+};
+
+const resetBitacoraForm = () => {
+	bitacoraForm.value = {
+		fecha_hora_accion: ahoraLocal(),
+		tipo_accion: 'Llamada',
+		descripcion: '',
+		proxima_accion: '',
+		proxima_accion_fecha: '',
+		adjuntos: [],
+	};
+};
+
+const actualizarReclamoEnLista = (reclamo) => {
+	const idx = reclamos.value.findIndex((r) => r.id === reclamo.id);
+	if (idx >= 0) reclamos.value.splice(idx, 1, reclamo);
+};
+
+const abrirDetalleReclamo = async (reclamo) => {
+	reclamoSeleccionado.value = { ...reclamo, adjuntos: [...(reclamo.adjuntos || [])] };
+	editandoGestion.value = false;
+	mostrandoNuevaGestion.value = false;
+	cargarGestionDesdeReclamo();
+	resetBitacoraForm();
+
+	if (!offcanvasReclamoInstance) {
+		offcanvasReclamoInstance = new Offcanvas(document.getElementById('offcanvasReclamo'));
+	}
+	offcanvasReclamoInstance.show();
+
+	try {
+		const { data } = await api.get(`/reclamos/${reclamo.id}`);
+		reclamoSeleccionado.value = data;
+		if (!editandoGestion.value) cargarGestionDesdeReclamo();
+		actualizarReclamoEnLista(data);
+	} catch (err) {
+		console.error('Error al cargar el detalle del reclamo:', err);
+	}
+};
+
+const cancelarEdicionGestion = () => {
+	cargarGestionDesdeReclamo();
+	editandoGestion.value = false;
+};
+
+const cancelarNuevaGestion = () => {
+	resetBitacoraForm();
+	mostrandoNuevaGestion.value = false;
+};
+
+const guardarGestion = async () => {
+	if (!reclamoSeleccionado.value || guardandoGestion.value) return;
+	guardandoGestion.value = true;
+	try {
+		const { data } = await api.put(`/reclamos/${reclamoSeleccionado.value.id}`, gestion.value);
+		reclamoSeleccionado.value = data;
+		cargarGestionDesdeReclamo();
+		editandoGestion.value = false;
+		actualizarReclamoEnLista(data);
+		Swal.fire({ icon: 'success', title: 'Gestión actualizada', timer: 1500, showConfirmButton: false });
+	} catch (err) {
+		console.error('Error al guardar gestión:', err);
+		Swal.fire('Error', 'No se pudo guardar la gestión', 'error');
+	} finally {
+		guardandoGestion.value = false;
+	}
+};
+
+const subirAdjuntosGestion = async (e) => {
+	const archivos = Array.from(e.target.files || []);
+	if (!archivos.length) return;
+	if (excedeLimite(archivos)) {
+		e.target.value = '';
+		Swal.fire('Archivo muy grande', 'El archivo no puede ser superior a 5MB', 'warning');
+		return;
+	}
+	const formData = new FormData();
+	archivos.forEach((a) => formData.append('archivos[]', a));
+	subiendoGestion.value = true;
+	try {
+		const { data } = await api.post('/reclamos/adjuntos', formData);
+		gestion.value.adjuntos.push(...(data.archivos || []));
+	} catch (err) {
+		console.error('Error al subir adjuntos:', err);
+		const msg = err.response?.data?.message || 'No se pudieron subir los archivos';
+		Swal.fire('Error', msg, 'error');
+	} finally {
+		subiendoGestion.value = false;
+		e.target.value = '';
+	}
+};
+
+const subirAdjuntosBitacora = async (e) => {
+	const archivos = Array.from(e.target.files || []);
+	if (!archivos.length) return;
+	if (excedeLimite(archivos)) {
+		e.target.value = '';
+		Swal.fire('Archivo muy grande', 'El archivo no puede ser superior a 5MB', 'warning');
+		return;
+	}
+	const formData = new FormData();
+	archivos.forEach((a) => formData.append('archivos[]', a));
+	subiendoBitacora.value = true;
+	try {
+		const { data } = await api.post('/reclamos/adjuntos', formData);
+		bitacoraForm.value.adjuntos.push(...(data.archivos || []));
+	} catch (err) {
+		console.error('Error al subir adjuntos:', err);
+		const msg = err.response?.data?.message || 'No se pudieron subir los archivos';
+		Swal.fire('Error', msg, 'error');
+	} finally {
+		subiendoBitacora.value = false;
+		e.target.value = '';
+	}
+};
+
+const guardarBitacora = async () => {
+	if (!reclamoSeleccionado.value || guardandoBitacora.value) return;
+	if (!bitacoraForm.value.descripcion.trim()) {
+		Swal.fire('Falta la descripción', 'Describe la gestión realizada', 'warning');
+		return;
+	}
+	guardandoBitacora.value = true;
+	try {
+		const { data } = await api.post(`/reclamos/${reclamoSeleccionado.value.id}/bitacora`, bitacoraForm.value);
+		reclamoSeleccionado.value.bitacora = [data, ...(reclamoSeleccionado.value.bitacora || [])];
+		resetBitacoraForm();
+		mostrandoNuevaGestion.value = false;
+		Swal.fire({ icon: 'success', title: 'Gestión agregada', timer: 1500, showConfirmButton: false });
+	} catch (err) {
+		console.error('Error al guardar bitácora:', err);
+		Swal.fire('Error', 'No se pudo agregar la gestión', 'error');
+	} finally {
+		guardandoBitacora.value = false;
 	}
 };
 
@@ -2007,7 +2480,8 @@ onMounted(async () => {
 		}
 		const data = await ventaStore.obtenerPorId(route.params.id);
 		venta.value = data;
-		await Promise.all([cargarPersonas(), cargarPagos()]);
+		cargarAsignacionesHospedaje();
+		await Promise.all([cargarPersonas(), cargarPagos(), cargarReclamos()]);
 	} catch (err) {
 		console.error('Error al cargar venta:', err);
 		error.value = 'No se pudo cargar la venta. Verifica que exista o intente nuevamente.';
