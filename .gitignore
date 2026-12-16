@@ -34,3 +34,4 @@ coverage
 .env.production 
 public/descomprimir.php
 .env.prod
+dist.zip

@@ -374,6 +374,56 @@ const descomprimir = async () => {
 	}
 };
 
+// ── Subida del zip de despliegue ──
+const archivoZipInput = ref(null);
+const archivoZip = ref(null);
+const subiendo = ref(false);
+
+const seleccionarArchivoZip = (event) => {
+	archivoZip.value = event.target.files?.[0] || null;
+};
+
+const limpiarArchivoZip = () => {
+	archivoZip.value = null;
+	if (archivoZipInput.value) {
+		archivoZipInput.value.value = '';
+	}
+};
+
+const subirYDescomprimir = async () => {
+	if (!archivoZip.value) {
+		Swal.fire('Aviso', 'Selecciona un archivo .zip', 'warning');
+		return;
+	}
+	if (!/\.zip$/i.test(archivoZip.value.name)) {
+		Swal.fire('Aviso', 'El archivo debe ser un .zip', 'warning');
+		return;
+	}
+
+	subiendo.value = true;
+	logDescompresion.value = '';
+	try {
+		const datos = new FormData();
+		datos.append('archivo', archivoZip.value);
+		const resp = await fetch(DESCOMPRIMIR_URL, { method: 'POST', body: datos });
+		const texto = await resp.text();
+		logDescompresion.value = texto;
+
+		if (resp.ok) {
+			Swal.fire({ title: 'Listo', text: 'Archivo subido y descomprimido en el servidor', icon: 'success', timer: 3000, showConfirmButton: false });
+			limpiarArchivoZip();
+		} else {
+			Swal.fire('Aviso', 'El servidor devolvió un error, revisa el detalle', 'warning');
+		}
+	} catch (error) {
+		console.error('Error al subir el archivo:', error);
+		logDescompresion.value = 'No se pudo conectar con ' + DESCOMPRIMIR_URL + '\n' + (error?.message || error);
+		Swal.fire('Error', 'No se pudo subir el archivo al servidor', 'error');
+	} finally {
+		subiendo.value = false;
+	}
+};
+
 // ── Usuarios ──
 const passwordForm = ref({
 	currentPassword: '',
@@ -847,7 +897,29 @@ onMounted(() => {
 				Herramientas de despliegue del sistema.
 			</p>
 			<div class="form-group">
-				<label>Descomprimir archivo de despliegue</label>
+				<label>Subir y descomprimir archivo de despliegue</label>
+				<p class="text-muted small mb-2">
+					Sube el <code>dist.zip</code> generado por el build: el servidor lo guarda junto a
+					<code>index.html</code> y lo descomprime en el mismo paso.
+				</p>
+				<div class="d-flex gap-2 flex-wrap align-items-center">
+					<input
+						ref="archivoZipInput"
+						type="file"
+						class="form-control subida-zip-input"
+						accept=".zip,application/zip"
+						:disabled="subiendo"
+						@change="seleccionarArchivoZip"
+					>
+					<button type="button" class="btn btn-primary" :disabled="subiendo || !archivoZip" @click="subirYDescomprimir">
+						<span v-if="subiendo" class="spinner-border spinner-border-sm me-1"></span>
+						<i v-else class="bi bi-cloud-arrow-up me-1"></i>
+						{{ subiendo ? 'Subiendo...' : 'Subir y descomprimir' }}
+					</button>
+				</div>
+			</div>
+			<div class="form-group">
+				<label>Descomprimir archivo ya existente</label>
 				<p class="text-muted small mb-2">
 					Busca <code>Archivador.zip</code> o <code>dist.zip</code> junto a <code>index.html</code> en el servidor
 					y descomprime el más reciente sobre esa misma carpeta.
@@ -1002,6 +1074,11 @@ onMounted(() => {
 	margin-bottom: 0;
 	max-height: 320px;
 	overflow: auto;
+}
+
+.subida-zip-input {
+	max-width: 340px;
+	background: #fff;
 }
 
 .form-group {

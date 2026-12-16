@@ -1,6 +1,6 @@
 {
   "name": "panel-turismo",
-  "version": "1.47",
+  "version": "1.47b",
   "private": true,
   "type": "module",
   "engines": {
@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "vite",
     "prod": "vite build",
-    "build": "vite build",
+    "build": "vite build && rm -f dist.zip && cd dist && zip -rq ../dist.zip .",
     "preview": "vite preview"
   },
   "dependencies": {
