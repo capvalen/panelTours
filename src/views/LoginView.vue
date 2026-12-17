@@ -46,6 +46,8 @@
         </div>
       </form>
 
+      <p class="login-version">Versión {{ appVersion }}</p>
+
     </div>
   </div>
 </template>
@@ -54,6 +56,7 @@
 import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { version as appVersion } from '../../package.json'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -116,10 +119,19 @@ const handleLogin = async () => {
 }
 
 .login-title {
+  display: block;
+  width: 100%;
   text-align: center;
   margin-bottom: 2rem;
   color: #333;
   font-size: 1.8rem;
+}
+
+.login-version {
+  text-align: center;
+  margin-top: 1.5rem;
+  color: #999;
+  font-size: 0.85rem;
 }
 
 .login-form {

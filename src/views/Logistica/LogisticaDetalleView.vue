@@ -519,7 +519,7 @@ const incidenteSeleccionado = ref(null);
 let offcanvasIncidenteInstance = null;
 
 const baseArchivos = import.meta.env.MODE === 'production'
-	? 'https://apipanel.grupoeuroandino.com'
+	? 'https://apipanel2.grupoeuroandino.com'
 	: 'http://127.0.0.1:8000';
 
 const urlFoto = (path) => {
@@ -801,7 +801,7 @@ const guardarComision = async (tipo) => {
 
 const obtenerUrlManifiesto = () => {
 	const apiBaseUrl = import.meta.env.MODE === 'production'
-		? 'https://apipanel.grupoeuroandino.com/api'
+		? 'https://apipanel2.grupoeuroandino.com/api'
 		: 'http://127.0.0.1:8000/api';
 	const encoded = encodeForUrl({ id: Number(route.params.id) });
 	return `${apiBaseUrl}/manifiesto-pdf/${encoded}`;
@@ -838,7 +838,7 @@ const copiarLinkManifiesto = () => {
 
 const obtenerUrlManifiestoPasajeros = () => {
 	const apiBaseUrl = import.meta.env.MODE === 'production'
-		? 'https://apipanel.grupoeuroandino.com/api'
+		? 'https://apipanel2.grupoeuroandino.com/api'
 		: 'http://127.0.0.1:8000/api';
 	const encoded = encodeForUrl({ id: Number(route.params.id) });
 	return `${apiBaseUrl}/manifiesto-pasajeros-pdf/${encoded}`;

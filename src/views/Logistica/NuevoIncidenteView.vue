@@ -175,7 +175,7 @@ const guardando = ref(false);
 const subiendo = ref(false);
 
 const baseArchivos = import.meta.env.MODE === 'production'
-	? 'https://apipanel.grupoeuroandino.com'
+	? 'https://apipanel2.grupoeuroandino.com'
 	: 'http://127.0.0.1:8000';
 
 const urlFoto = (path) => {
